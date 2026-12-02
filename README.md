@@ -1,7 +1,7 @@
 # Bitanon Toolbox
 
-Developer tools you can trust with your data: hash, encode, encrypt and
-generate, right in your browser at **[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**.
+Hash, encode, encrypt and generate in your browser at
+**[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**.
 
 - **Verified.** Every tool runs on a Bitanon library ([convertlib](https://bitanon.dev/convertlib/),
   [hashlib](https://bitanon.dev/hashlib/), [cipherlib](https://bitanon.dev/cipherlib/))
