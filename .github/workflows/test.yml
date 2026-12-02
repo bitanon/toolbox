@@ -1,0 +1,31 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Weekly, to catch a library release that breaks a known-answer test before
+  # the next bitanon.dev deploy does.
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test -p vm
+      # The same engine, compiled the way bitanon.dev ships it, must give the
+      # same answers in JavaScript.
+      - run: dart compile js -O2 --no-source-maps web/main.dart -o build/engine.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tool/check_js.mjs build/engine.js
