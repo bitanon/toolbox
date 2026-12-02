@@ -21,15 +21,17 @@ the same engine.
 
 | Operation | What it does | Library |
 | --- | --- | --- |
-| `hash` | SHA-2, SHA-3, SHAKE, Keccak, BLAKE2, RIPEMD-160, SM3, SHA-1, MD5, MD4, CRC, Adler-32, xxHash | hashlib |
-| `hmac` | HMAC with any of the cryptographic hashes above | hashlib |
-| `convert` | Text, hex, binary, octal, decimal, Base32 (4 alphabets), Base36, Base45, Base58 (3), Base62, Base64 (URL-safe, unpadded), Base85, Z85 | convertlib |
+| `hash` | SHA-2, SHA-3, SHAKE (any length), Keccak, BLAKE2, RIPEMD, SM3, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash | hashlib |
+| `hmac`, `blake2mac` | HMAC with any of the cryptographic hashes above, keyed BLAKE2 | hashlib |
+| `convert` | Text, hex, binary, octal, decimal, Base32 (4 alphabets), Base36, Base45, Base58 (3), Base62, Base64 (URL-safe, unpadded), Base85, Z85, percent (URL) encoding | convertlib |
+| `punycode` | Punycode labels and internationalized domain names | convertlib |
 | `argon2Hash`, `argon2Verify` | Argon2id, Argon2i, Argon2d | hashlib |
 | `bcryptHash`, `bcryptVerify` | bcrypt | hashlib |
 | `scrypt`, `pbkdf2` | Key derivation | hashlib |
 | `aeadEncrypt`, `aeadDecrypt` | AES-GCM, ChaCha20-Poly1305, XChaCha20-Poly1305 | cipherlib |
+| `aes` | AES in ECB, CBC, CTR, CFB, CFB8, OFB, CCM, PCBC, IGE and XTS modes, with PKCS#7, ANSI X9.23, ISO 7816-4, zero or no padding | cipherlib |
 | `mlkem` | ML-KEM-512/768/1024 key exchange | cipherlib |
-| `uuid`, `random`, `totp` | UUID v1/3/4/5/6/7, secure random bytes and strings, TOTP codes | hashlib |
+| `uuid`, `random`, `totp`, `hotp` | UUID v1/3/4/5/6/7, secure random bytes and strings, TOTP and HOTP codes | hashlib |
 
 ```dart
 import 'package:bitanon_toolbox/engine.dart';

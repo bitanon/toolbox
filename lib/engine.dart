@@ -81,6 +81,14 @@ Map<String, Object?> run(String op, Map<String, Object?> a) {
       return _totp(a);
     case 'mlkem':
       return _mlkem(a);
+    case 'punycode':
+      return _punycode(a);
+    case 'aes':
+      return _aes(a);
+    case 'blake2mac':
+      return _blake2mac(a);
+    case 'hotp':
+      return _hotp(a);
     default:
       throw ToolError('Unknown operation "$op".');
   }
@@ -104,14 +112,25 @@ final Map<String, ({String name, HashBase algo})> hashAlgorithms = {
   'shake256': (name: 'SHAKE256 (512 bits)', algo: shake256_512),
   'keccak256': (name: 'Keccak-256', algo: keccak256),
   'keccak512': (name: 'Keccak-512', algo: keccak512),
+  'keccak384': (name: 'Keccak-384', algo: keccak384),
+  'keccak224': (name: 'Keccak-224', algo: keccak224),
   'blake2b512': (name: 'BLAKE2b-512', algo: blake2b512),
+  'blake2b384': (name: 'BLAKE2b-384', algo: blake2b384),
   'blake2b256': (name: 'BLAKE2b-256', algo: blake2b256),
+  'blake2b160': (name: 'BLAKE2b-160', algo: blake2b160),
   'blake2s256': (name: 'BLAKE2s-256', algo: blake2s256),
+  'blake2s224': (name: 'BLAKE2s-224', algo: blake2s224),
+  'blake2s160': (name: 'BLAKE2s-160', algo: blake2s160),
+  'blake2s128': (name: 'BLAKE2s-128', algo: blake2s128),
   'ripemd160': (name: 'RIPEMD-160', algo: ripemd160),
+  'ripemd128': (name: 'RIPEMD-128', algo: ripemd128),
+  'ripemd256': (name: 'RIPEMD-256', algo: ripemd256),
+  'ripemd320': (name: 'RIPEMD-320', algo: ripemd320),
   'sm3': (name: 'SM3', algo: sm3),
   'sha1': (name: 'SHA-1', algo: sha1),
   'md5': (name: 'MD5', algo: md5),
   'md4': (name: 'MD4', algo: md4),
+  'md2': (name: 'MD2', algo: md2),
   // Checksums and fast non-cryptographic hashes
   'crc16': (name: 'CRC-16', algo: crc16),
   'crc32': (name: 'CRC-32', algo: crc32),
@@ -127,13 +146,30 @@ Map<String, Object?> _hash(Map<String, Object?> a) {
   final input = _bytes(a, 'input', 'inputFormat');
   final ids = _list(a, 'algorithms') ?? hashAlgorithms.keys.toList();
   final format = _opt(a, 'outputFormat') ?? 'hex';
+  // `shakeBits` sets the output length of the SHAKE functions (XOFs).
+  final shakeBits = a['shakeBits'] == null
+      ? null
+      : _int(a, 'shakeBits', 256, min: 8, max: 8192);
+  if (shakeBits != null && shakeBits % 8 != 0) {
+    throw const ToolError('The SHAKE length must be a whole number of bytes '
+        '(a multiple of 8 bits).');
+  }
   return {
     'bytes': input.length,
     'results': [
       for (final id in ids)
         () {
-          final entry = hashAlgorithms[id] ??
+          var entry = hashAlgorithms[id] ??
               (throw ToolError('Unknown hash algorithm "$id".'));
+          if (shakeBits != null && id.startsWith('shake')) {
+            final bytes = shakeBits >>> 3;
+            entry = id == 'shake128'
+                ? (name: 'SHAKE128 ($shakeBits bits)', algo: shake128.of(bytes))
+                : (
+                    name: 'SHAKE256 ($shakeBits bits)',
+                    algo: shake256.of(bytes)
+                  );
+          }
           try {
             return {
               'id': id,
@@ -245,6 +281,11 @@ Uint8List _decode(String text, String format) {
       return fromBase36(compact().toLowerCase());
     case 'base62':
       return fromBase62(compact());
+    case 'percent':
+    case 'percent-component':
+      return fromPercent(text.trim());
+    case 'percent-form':
+      return fromPercent(text.trim(), form: true);
     case 'base45':
       return fromBase45(text.trim());
     default:
@@ -306,6 +347,12 @@ String _encode(List<int> bytes, String format) {
       return toBase62(bytes);
     case 'base45':
       return toBase45(bytes);
+    case 'percent':
+      return toPercent(bytes);
+    case 'percent-component':
+      return toPercent(bytes, component: true);
+    case 'percent-form':
+      return toPercent(bytes, form: true);
     case 'decimal':
       return bytes.join(' ');
     default:
@@ -492,7 +539,7 @@ Uint8List _nonce(Map<String, Object?> a, String algorithm,
 
 List<int>? _aad(Map<String, Object?> a) {
   final text = _opt(a, 'aad') ?? '';
-  return text.isEmpty ? null : toUtf8(text);
+  return text.isEmpty ? null : _bytes(a, 'aad', 'aadFormat');
 }
 
 // ---------------------------------------------------------------- generators
@@ -574,17 +621,8 @@ String _namespace(String id) {
 }
 
 Map<String, Object?> _totp(Map<String, Object?> a) {
-  final secretText = (_opt(a, 'secret') ?? '').replaceAll(RegExp(r'[\s-]'), '');
-  if (secretText.isEmpty) {
-    throw const ToolError('Enter the shared secret (Base32).');
-  }
-  final secret = _decode(secretText, 'base32');
-  final algo = switch (_opt(a, 'algorithm') ?? 'sha1') {
-    'sha1' => sha1,
-    'sha256' => sha256,
-    'sha512' => sha512,
-    final t => throw ToolError('Unknown algorithm "$t".'),
-  };
+  final secret = _otpSecret(a);
+  final algo = _otpAlgo(a);
   final period = _int(a, 'period', 30, min: 1, max: 3600);
   final digits = _int(a, 'digits', 6, min: 6, max: 8);
   final totp = TOTP(
@@ -629,6 +667,242 @@ Map<String, Object?> _mlkem(Map<String, Object?> a) {
     'match': shared.isEqual(bob.sharedSecret),
   };
 }
+
+// ---------------------------------------------------------------- punycode
+
+/// Punycode (RFC 3492) for one label, or IDNA-style for a whole domain
+/// (`domain: true`), where each non-ASCII label becomes `xn--...`.
+Map<String, Object?> _punycode(Map<String, Object?> a) {
+  final input = _str(a, 'input').trim();
+  final domain = a['domain'] == true;
+  if (input.isEmpty) return {'value': ''};
+  final decode = (_opt(a, 'direction') ?? 'encode') == 'decode';
+  return {
+    'value': decode
+        ? fromPunycode(input, domain: domain)
+        : toPunycode(input, domain: domain),
+  };
+}
+
+// ---------------------------------------------------------------- AES modes
+
+const _aesModes = {
+  'ecb', 'cbc', 'ctr', 'cfb8', 'cfb', 'ofb', 'ccm', 'pcbc', 'ige', 'xts', //
+};
+
+const _paddings = {
+  'pkcs7': Padding.pkcs7,
+  'ansi': Padding.ansi,
+  'byte': Padding.byte,
+  'zero': Padding.zero,
+  'none': Padding.none,
+};
+
+/// AES in the classic modes (GCM is on the AEAD tool). Key, IV and tweak are
+/// hex. Encrypting with an empty IV picks a random one and returns it.
+Map<String, Object?> _aes(Map<String, Object?> a) {
+  final mode = _opt(a, 'mode') ?? 'cbc';
+  if (!_aesModes.contains(mode)) throw ToolError('Unknown AES mode "$mode".');
+  final decrypt = (_opt(a, 'direction') ?? 'encrypt') == 'decrypt';
+  final key = _decode(_str(a, 'key'), 'hex');
+  final xts = mode == 'xts';
+  if (xts && !const [32, 48, 64].contains(key.length)) {
+    throw ToolError('An XTS key is two AES keys joined: 32, 48 or 64 bytes '
+        '(64, 96 or 128 hex digits). This one is ${key.length} bytes.');
+  }
+  if (!xts && !const [16, 24, 32].contains(key.length)) {
+    throw ToolError('An AES key must be 16, 24 or 32 bytes '
+        '(32, 48 or 64 hex digits). This one is ${key.length} bytes.');
+  }
+  final padding = _paddings[_opt(a, 'padding') ?? 'pkcs7'] ??
+      (throw const ToolError('Unknown padding.'));
+  final ivSize = switch (mode) {
+    'ecb' => 0,
+    'ccm' => 13,
+    'ige' => 32,
+    _ => 16,
+  };
+  var ivText = (_opt(a, 'iv') ?? '').trim();
+  Uint8List iv;
+  if (ivSize == 0) {
+    iv = Uint8List(0);
+  } else if (ivText.isEmpty) {
+    if (decrypt) {
+      throw ToolError(mode == 'ccm'
+          ? 'Enter the nonce used to encrypt.'
+          : 'Enter the ${mode == 'xts' ? 'tweak' : 'IV'} used to encrypt.');
+    }
+    iv = randomBytes(ivSize);
+  } else {
+    iv = _decode(ivText, 'hex');
+    final ok = switch (mode) {
+      'ccm' => iv.length >= 7 && iv.length <= 13,
+      'ige' => iv.length == 16 || iv.length == 32,
+      _ => iv.length == 16,
+    };
+    if (!ok) {
+      final want = switch (mode) {
+        'ccm' => '7 to 13 bytes',
+        'ige' => '32 bytes (16 is also accepted)',
+        _ => '16 bytes (32 hex digits)',
+      };
+      final what = mode == 'ccm'
+          ? 'nonce'
+          : mode == 'xts'
+              ? 'tweak'
+              : 'IV';
+      throw ToolError('The $what must be $want. This one is '
+          '${iv.length} bytes.');
+    }
+  }
+  final aad = _aad(a);
+  final tagSize = _int(a, 'tagSize', 16, min: 4, max: 16);
+  if (mode == 'ccm' && tagSize.isOdd) {
+    throw const ToolError('The CCM tag must be an even number of bytes, '
+        '4 to 16.');
+  }
+  final input = _bytes(a, 'input', 'inputFormat');
+  final aes = AES(key, padding);
+  final Cipher cipher;
+  switch (mode) {
+    case 'ecb':
+      cipher = _pick(aes.ecb(), decrypt);
+    case 'cbc':
+      cipher = _pick(aes.cbc(iv), decrypt);
+    case 'pcbc':
+      cipher = _pick(aes.pcbc(iv), decrypt);
+    case 'ige':
+      cipher = _pick(aes.ige(iv), decrypt);
+    case 'ctr':
+      cipher = _pick(aes.ctr(iv), decrypt);
+    case 'cfb8':
+      cipher = _pick(aes.cfb8(iv), decrypt);
+    case 'cfb':
+      cipher = _pick(aes.cfb(iv), decrypt);
+    case 'ofb':
+      cipher = _pick(aes.ofb(iv), decrypt);
+    case 'ccm':
+      cipher = _pick(aes.ccm(iv, aad: aad, tagSize: tagSize), decrypt);
+    default: // xts
+      if (input.length < 16) {
+        throw const ToolError('XTS needs at least 16 bytes of data.');
+      }
+      cipher = _pick(AES(key).xts(iv), decrypt);
+  }
+  Uint8List output;
+  try {
+    output = cipher.convert(input);
+  } on StateError catch (e) {
+    if (mode == 'ccm' && decrypt) throw const ToolError(_authFailed);
+    throw ToolError(_aesMessage(e.message, mode, decrypt));
+  }
+  final result = <String, Object?>{
+    'value': _encode(output, _opt(a, 'outputFormat') ?? 'hex'),
+    'bytes': output.length,
+    if (ivSize > 0) 'iv': toHex(iv),
+  };
+  if (decrypt) {
+    String? text;
+    try {
+      text = fromUtf8(output);
+    } catch (_) {}
+    result['text'] = text;
+  }
+  return result;
+}
+
+Cipher _pick(CipherPair pair, bool decrypt) =>
+    decrypt ? pair.decryptor : pair.encryptor;
+
+String _aesMessage(String message, String mode, bool decrypt) {
+  final lower = message.toLowerCase();
+  if (lower.contains('pad') ||
+      lower.contains('block') ||
+      lower.contains('input size')) {
+    return decrypt
+        ? 'The data could not be decrypted with this key, IV and padding. '
+            'Check them, and that the input is the whole ciphertext.'
+        : 'Without padding, ${mode.toUpperCase()} needs the data to be a '
+            'multiple of 16 bytes.';
+  }
+  return message;
+}
+
+// ---------------------------------------------------------------- keyed BLAKE2
+
+/// BLAKE2b or BLAKE2s in keyed mode (RFC 7693 section 2.5), a MAC without
+/// HMAC's double hashing.
+Map<String, Object?> _blake2mac(Map<String, Object?> a) {
+  final s = (_opt(a, 'variant') ?? 'blake2b') == 'blake2s';
+  final maxBytes = s ? 32 : 64;
+  final bits = _int(a, 'bits', maxBytes * 8, min: 8, max: maxBytes * 8);
+  if (bits % 8 != 0) {
+    throw const ToolError('The length must be a multiple of 8 bits.');
+  }
+  final key = _bytes(a, 'key', 'keyFormat');
+  if (key.isEmpty || key.length > maxBytes) {
+    throw ToolError('The key must be 1 to $maxBytes bytes. '
+        'This one is ${key.length} bytes.');
+  }
+  final message = _bytes(a, 'message', 'messageFormat');
+  final digest = s
+      ? Blake2s(bits >>> 3).mac.by(key).convert(message)
+      : Blake2b(bits >>> 3).mac.by(key).convert(message);
+  return {
+    'name': '${s ? 'BLAKE2s' : 'BLAKE2b'}-$bits (keyed)',
+    'value': _encode(digest.bytes, _opt(a, 'outputFormat') ?? 'hex'),
+  };
+}
+
+// ---------------------------------------------------------------- HOTP
+
+/// HOTP (RFC 4226): the code for `counter` and the next few, so a person can
+/// find where an out-of-sync token is.
+Map<String, Object?> _hotp(Map<String, Object?> a) {
+  final secret = _otpSecret(a);
+  final algo = _otpAlgo(a);
+  final digits = _int(a, 'digits', 6, min: 6, max: 8);
+  final counter = _int(a, 'counter', 0, min: 0, max: 0x1FFFFFFFFFFFFF);
+  final count = _int(a, 'count', 5, min: 1, max: 20);
+  String code(int c) => HOTP(
+        secret,
+        counter: _counterBytes(c),
+        digits: digits,
+        algo: algo,
+      ).valueString();
+  return {
+    'codes': [
+      for (var i = 0; i < count; i++)
+        {'counter': counter + i, 'code': code(counter + i)},
+    ],
+  };
+}
+
+/// [c] as 8 big-endian bytes, without 64-bit integer ops (exact on the web
+/// up to 2^53).
+List<int> _counterBytes(int c) {
+  final out = Uint8List(8);
+  var v = c;
+  for (var i = 7; i >= 0; i--) {
+    out[i] = v % 256;
+    v = v ~/ 256;
+  }
+  return out;
+}
+
+Uint8List _otpSecret(Map<String, Object?> a) {
+  final text = (_opt(a, 'secret') ?? '').replaceAll(RegExp(r'[\s-]'), '');
+  if (text.isEmpty) throw const ToolError('Enter the shared secret (Base32).');
+  return _decode(text, 'base32');
+}
+
+BlockHashBase _otpAlgo(Map<String, Object?> a) =>
+    switch (_opt(a, 'algorithm') ?? 'sha1') {
+      'sha1' => sha1,
+      'sha256' => sha256,
+      'sha512' => sha512,
+      final t => throw ToolError('Unknown algorithm "$t".'),
+    };
 
 // ---------------------------------------------------------------- arguments
 
