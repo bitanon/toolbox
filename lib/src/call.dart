@@ -13,20 +13,7 @@ Map<String, Object?> callTool(Tool tool, Map<String, Object?> args) {
   final problem = checkArguments(tool, args);
   if (problem != null) return {'ok': false, 'error': problem};
   final full = {...tool.defaults, ...args};
-  final result =
-      jsonDecode(runJson(tool.op, jsonEncode(full))) as Map<String, Object?>;
-  // The engine's note for hashes missing from JavaScript builds speaks of
-  // the browser; outside one, point to the build that has them.
-  final results = result['results'];
-  if (results is List) {
-    for (final r in results) {
-      if (r is Map && r['value'] == null && r['note'] != null) {
-        r['note'] = 'Not available in the JavaScript build yet. '
-            'The native binary has it.';
-      }
-    }
-  }
-  return result;
+  return jsonDecode(runJson(tool.op, jsonEncode(full))) as Map<String, Object?>;
 }
 
 /// A message describing what is wrong with [args], or null if they fit.

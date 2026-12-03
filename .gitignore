@@ -1,5 +1,3 @@
 .dart_tool/
 pubspec.lock
 build/
-npm/lib/
-npm/LICENSE
