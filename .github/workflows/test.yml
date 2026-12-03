@@ -29,3 +29,8 @@ jobs:
         with:
           node-version: 22
       - run: node tool/check_js.mjs build/engine.js
+      # The `bitanon` command, both builds, end to end.
+      - run: dart compile js -O2 --no-source-maps node/bitanon.dart -o npm/lib/bitanon.js
+      - run: node tool/check_cli.mjs node npm/bin/bitanon.js
+      - run: dart compile exe bin/bitanon.dart -o build/bitanon
+      - run: node tool/check_cli.mjs build/bitanon
