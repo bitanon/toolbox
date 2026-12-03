@@ -1,4 +1,4 @@
-# _next_
+# 0.1.0
 
 - Add the `bitanon` command and `bitanon mcp`, an MCP server on stdio, over the same engine. They ship as native binaries for Linux, macOS and Windows.
 - Initial engine for the Bitanon Toolbox: hashing, HMAC, encodings, password hashing, key derivation, authenticated encryption, ML-KEM, UUIDs, secure random and TOTP over convertlib, hashlib and cipherlib.
