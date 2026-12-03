@@ -117,8 +117,10 @@ node tool/check_cli.mjs build/bitanon    # the binary, end to end
 
 `lib/src/catalog.dart` lists the tools once; the command's flags, its help
 and the MCP schemas all come from it. Releases: bump `version:` in
-`pubspec.yaml` and `lib/src/version.dart`, add the CHANGELOG section, and
-push a `vX.Y.Z` tag. CI builds the binaries and creates the GitHub release.
+`pubspec.yaml` and `lib/src/version.dart`, rename `# _next_` in the
+CHANGELOG to `# X.Y.Z`, and push that commit to main. CI sees the untagged
+version, builds the binaries, and creates the `vX.Y.Z` tag and GitHub
+release.
 
 The web pages live in [bitanon/bitanon.github.io](https://github.com/bitanon/bitanon.github.io)
 (`src/pages/toolbox/`), which builds this engine on every deploy.

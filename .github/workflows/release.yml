@@ -1,39 +1,71 @@
 name: Release
 
-# Push a tag vX.Y.Z (equal to `version:` in pubspec.yaml) to build the
-# `bitanon` binaries and attach them to a GitHub release.
+# Releases happen from main: when `version:` in pubspec.yaml has no vX.Y.Z
+# tag yet, this builds the `bitanon` binaries, then creates the tag and a
+# GitHub release with them. So a release is one `Version X.Y.Z` commit (with
+# its CHANGELOG section) on main. Pushing a vX.Y.Z tag by hand also works.
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version: *//p' pubspec.yaml)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version" >&2
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "Tag $GITHUB_REF_NAME does not match pubspec version $version" >&2
+              exit 1
+            fi
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already tagged; nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$version already exists; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! grep -qx "# $version" CHANGELOG.md; then
+            echo "CHANGELOG.md has no '# $version' section" >&2
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: dart-lang/setup-dart@v1
+          echo "release=true" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.release == 'true'
+        uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
-      - run: dart pub upgrade
-      - run: dart analyze --fatal-infos
-      - run: dart test -p vm
+      - if: steps.version.outputs.release == 'true'
+        run: dart pub upgrade
+      - if: steps.version.outputs.release == 'true'
+        run: dart analyze --fatal-infos
+      - if: steps.version.outputs.release == 'true'
+        run: dart test -p vm
 
   binaries:
     needs: check
+    if: needs.check.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +110,7 @@ jobs:
 
   github-release:
     needs: [check, binaries]
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,6 +129,8 @@ jobs:
           # Release notes: the CHANGELOG section for this version.
           awk -v v="# ${{ needs.check.outputs.version }}" \
             '$0 == v {on=1; next} /^# / && on {exit} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md
+          # Creates the tag on this commit when it doesn't exist yet.
+          tag="v${{ needs.check.outputs.version }}"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file notes.md
 
