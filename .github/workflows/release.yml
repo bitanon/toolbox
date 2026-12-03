@@ -35,6 +35,7 @@ jobs:
   binaries:
     needs: check
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, target: linux-x64 }
@@ -49,6 +50,9 @@ jobs:
         with:
           sdk: stable
       - run: dart pub upgrade
+      # dart compile exe does not create the output directory.
+      - run: mkdir -p build
+        shell: bash
       - run: dart compile exe bin/bitanon.dart -o build/bitanon${{ matrix.ext }}
       - uses: actions/setup-node@v4
         with:
