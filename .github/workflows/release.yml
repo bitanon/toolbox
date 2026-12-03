@@ -1,8 +1,7 @@
 name: Release
 
 # Push a tag vX.Y.Z (equal to `version:` in pubspec.yaml) to build the
-# `bitanon` binaries, attach them to a GitHub release, and publish the npm
-# package.
+# `bitanon` binaries and attach them to a GitHub release.
 
 on:
   push:
@@ -96,26 +95,3 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "$GITHUB_REF_NAME" --notes-file notes.md
 
-  npm:
-    needs: [check, binaries]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write # npm provenance
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: stable
-      - run: dart pub upgrade
-      - run: dart compile js -O2 --no-source-maps node/bitanon.dart -o npm/lib/bitanon.js
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
-      - run: node tool/check_cli.mjs node npm/bin/bitanon.js
-      - run: cp LICENSE npm/LICENSE
-      - run: npm publish --access public --provenance
-        working-directory: npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

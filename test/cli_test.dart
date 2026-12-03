@@ -256,8 +256,6 @@ void main() {
     test('versions agree', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(pubspec, contains('\nversion: $toolboxVersion\n'));
-      final npm = jsonDecode(File('npm/package.json').readAsStringSync());
-      expect((npm as Map)['version'], toolboxVersion);
     });
   });
 

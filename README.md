@@ -47,7 +47,7 @@ the person using the tool.
 ## Command line
 
 ```sh
-npx bitanon hash abc                     # or: npm install -g bitanon
+bitanon hash abc
 bitanon hash --file archive.zip --algorithm sha256,blake2b256
 echo -n "hello" | bitanon convert --to base64
 bitanon aead-encrypt "secret" --key $(bitanon random --length 32)
@@ -59,12 +59,10 @@ Data comes from the argument, `--file`, or standard input (read byte for
 byte). `--json` prints the full result. Exit codes: 0 success, 1 failure or
 no match, 2 usage mistake.
 
-Install it with npm (`npm install -g bitanon`, needs Node.js 18+), download a
-native binary for Linux, macOS or Windows from
-[releases](https://github.com/bitanon/toolbox/releases), or run
+Install: download the binary for Linux, macOS or Windows from
+[releases](https://github.com/bitanon/toolbox/releases) and put it on your
+`PATH`, or, with the Dart SDK, run
 `dart pub global activate --source git https://github.com/bitanon/toolbox`.
-The native binary is much faster at password hashing (Argon2, scrypt,
-bcrypt) than the JavaScript build.
 
 ## MCP server
 
@@ -76,13 +74,13 @@ from disk and makes no network requests.
 ```json
 {
   "mcpServers": {
-    "bitanon": { "command": "npx", "args": ["-y", "bitanon", "mcp"] }
+    "bitanon": { "command": "/path/to/bitanon", "args": ["mcp"] }
   }
 }
 ```
 
-With Claude Code: `claude mcp add bitanon -- npx -y bitanon mcp`. With a
-native binary, use its path as `command` and `["mcp"]` as `args`.
+With Claude Code: `claude mcp add bitanon -- /path/to/bitanon mcp`. If
+`bitanon` is on your `PATH`, the bare name works as the command.
 
 ## Development
 
@@ -94,16 +92,13 @@ node tool/check_js.mjs build/engine.js   # the same answers in JavaScript
 
 dart run bin/bitanon.dart hash abc       # the command, from source
 dart compile exe bin/bitanon.dart -o build/bitanon
-dart compile js -O2 --no-source-maps node/bitanon.dart -o npm/lib/bitanon.js
-node tool/check_cli.mjs build/bitanon            # both builds, end to end
-node tool/check_cli.mjs node npm/bin/bitanon.js
+node tool/check_cli.mjs build/bitanon    # the binary, end to end
 ```
 
 `lib/src/catalog.dart` lists the tools once; the command's flags, its help
 and the MCP schemas all come from it. Releases: bump `version:` in
-`pubspec.yaml`, `npm/package.json` and `lib/src/version.dart`, add the
-CHANGELOG section, and push a `vX.Y.Z` tag. CI builds the binaries, creates
-the GitHub release and publishes to npm (`NPM_TOKEN` secret).
+`pubspec.yaml` and `lib/src/version.dart`, add the CHANGELOG section, and
+push a `vX.Y.Z` tag. CI builds the binaries and creates the GitHub release.
 
 The web pages live in [bitanon/bitanon.github.io](https://github.com/bitanon/bitanon.github.io)
 (`src/pages/toolbox/`), which builds this engine on every deploy.

@@ -3,9 +3,8 @@
 
 import 'dart:typed_data';
 
-/// What the command line and the MCP server need from the platform. The
-/// native build implements it with `dart:io`, the npm build with Node.js, so
-/// both run the same front end over the same engine.
+/// What the command line and the MCP server need from the platform:
+/// `dart:io` in bin/bitanon.dart, a fake in the tests.
 abstract class Host {
   /// Command-line arguments, without the program name.
   List<String> get arguments;

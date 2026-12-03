@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 // Runs the built `bitanon` command end to end: known answers through the
-// command line, standard input, files and the MCP server. Works for both
-// builds:
+// command line, standard input, files and the MCP server.
 //
-//   node tool/check_cli.mjs build/bitanon            # native binary
-//   node tool/check_cli.mjs node npm/bin/bitanon.js  # npm package
+//   node tool/check_cli.mjs build/bitanon
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';

@@ -3,7 +3,7 @@
 
 /// The `bitanon` command line and MCP server, over the same engine as
 /// bitanon.dev/toolbox. Platform code implements [Host]; everything else is
-/// shared by the native and the Node.js builds.
+/// platform-free.
 library;
 
 export 'src/call.dart' show callTool, checkArguments;
