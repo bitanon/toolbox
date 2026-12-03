@@ -1,23 +1,24 @@
 # Bitanon Toolbox
 
 Hash, encode, encrypt and generate in your browser at
-**[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**.
+**[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**, on the command line
+with `bitanon`, or from an AI agent with `bitanon mcp`.
 
 - **Verified.** Every tool runs on a Bitanon library ([convertlib](https://bitanon.dev/convertlib/),
   [hashlib](https://bitanon.dev/hashlib/), [cipherlib](https://bitanon.dev/cipherlib/))
   that is tested against the official test vectors of its specification. This
   engine re-checks known answers on the Dart VM and in the compiled JavaScript
   before every deploy.
-- **Private.** Everything runs on your device, in a Web Worker. Nothing you
-  type or drop in is uploaded.
+- **Private.** Everything runs on your device: in a Web Worker on the site,
+  locally for the command and the MCP server. Nothing is uploaded.
 - **Open.** BSD-3-Clause, like the libraries.
 
 ## What's here
 
 This repository is the engine: one Dart function, `runJson(op, argsJson)`,
 that wraps the libraries behind plain JSON. The site compiles it to
-JavaScript; a command-line tool and an MCP server for AI agents are planned on
-the same engine.
+JavaScript, and the `bitanon` command and MCP server below run the same
+engine.
 
 | Operation | What it does | Library |
 | --- | --- | --- |
@@ -43,6 +44,46 @@ print(runJson('hash', '{"input": "abc", "algorithms": ["sha256"]}'));
 Errors come back as `{"ok": false, "error": "..."}` with a message meant for
 the person using the tool.
 
+## Command line
+
+```sh
+npx bitanon hash abc                     # or: npm install -g bitanon
+bitanon hash --file archive.zip --algorithm sha256,blake2b256
+echo -n "hello" | bitanon convert --to base64
+bitanon aead-encrypt "secret" --key $(bitanon random --length 32)
+bitanon uuid --version 7 --count 3
+bitanon help                             # every tool; bitanon help <tool> for options
+```
+
+Data comes from the argument, `--file`, or standard input (read byte for
+byte). `--json` prints the full result. Exit codes: 0 success, 1 failure or
+no match, 2 usage mistake.
+
+Install it with npm (`npm install -g bitanon`, needs Node.js 18+), download a
+native binary for Linux, macOS or Windows from
+[releases](https://github.com/bitanon/toolbox/releases), or run
+`dart pub global activate --source git https://github.com/bitanon/toolbox`.
+The native binary is much faster at password hashing (Argon2, scrypt,
+bcrypt) than the JavaScript build.
+
+## MCP server
+
+`bitanon mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server on stdio that offers every tool to AI agents, so they compute hashes,
+encodings and keys with tested code instead of guessing. It reads nothing
+from disk and makes no network requests.
+
+```json
+{
+  "mcpServers": {
+    "bitanon": { "command": "npx", "args": ["-y", "bitanon", "mcp"] }
+  }
+}
+```
+
+With Claude Code: `claude mcp add bitanon -- npx -y bitanon mcp`. With a
+native binary, use its path as `command` and `["mcp"]` as `args`.
+
 ## Development
 
 ```sh
@@ -50,7 +91,19 @@ dart pub upgrade          # newest published libraries (no lockfile on purpose)
 dart test -p vm           # known-answer tests
 dart compile js -O2 --no-source-maps web/main.dart -o build/engine.js
 node tool/check_js.mjs build/engine.js   # the same answers in JavaScript
+
+dart run bin/bitanon.dart hash abc       # the command, from source
+dart compile exe bin/bitanon.dart -o build/bitanon
+dart compile js -O2 --no-source-maps node/bitanon.dart -o npm/lib/bitanon.js
+node tool/check_cli.mjs build/bitanon            # both builds, end to end
+node tool/check_cli.mjs node npm/bin/bitanon.js
 ```
+
+`lib/src/catalog.dart` lists the tools once; the command's flags, its help
+and the MCP schemas all come from it. Releases: bump `version:` in
+`pubspec.yaml`, `npm/package.json` and `lib/src/version.dart`, add the
+CHANGELOG section, and push a `vX.Y.Z` tag. CI builds the binaries, creates
+the GitHub release and publishes to npm (`NPM_TOKEN` secret).
 
 The web pages live in [bitanon/bitanon.github.io](https://github.com/bitanon/bitanon.github.io)
 (`src/pages/toolbox/`), which builds this engine on every deploy.

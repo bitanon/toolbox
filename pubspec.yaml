@@ -1,14 +1,18 @@
 name: bitanon_toolbox
 description: >-
-  The engine behind the Bitanon Toolbox at bitanon.dev/toolbox. Wraps
-  convertlib, hashlib and cipherlib behind one JSON call, compiled to
-  JavaScript and run in a Web Worker.
+  The engine behind the Bitanon Toolbox at bitanon.dev/toolbox, and the
+  `bitanon` command and MCP server built on it. Wraps convertlib, hashlib and
+  cipherlib behind one JSON call.
 repository: https://github.com/bitanon/toolbox
 homepage: https://bitanon.dev/toolbox/
 publish_to: none
+version: 0.1.0
 
 environment:
   sdk: ^3.6.0
+
+executables:
+  bitanon:
 
 # No lockfile is committed: every bitanon.dev build resolves the newest
 # published versions, so the Toolbox follows library releases. The site runs

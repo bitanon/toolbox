@@ -1,0 +1,121 @@
+name: Release
+
+# Push a tag vX.Y.Z (equal to `version:` in pubspec.yaml) to build the
+# `bitanon` binaries, attach them to a GitHub release, and publish the npm
+# package.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(sed -n 's/^version: *//p' pubspec.yaml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart analyze --fatal-infos
+      - run: dart test -p vm
+
+  binaries:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: macos-latest, target: macos-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+          - { os: windows-latest, target: windows-x64, ext: .exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart compile exe bin/bitanon.dart -o build/bitanon${{ matrix.ext }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tool/check_cli.mjs build/bitanon${{ matrix.ext }}
+      - name: Package
+        shell: bash
+        run: |
+          name=bitanon-${{ needs.check.outputs.version }}-${{ matrix.target }}
+          mkdir -p dist/$name
+          cp build/bitanon${{ matrix.ext }} LICENSE dist/$name/
+          cd dist
+          if [ "${{ matrix.ext }}" = ".exe" ]; then
+            7z a -tzip $name.zip $name >/dev/null
+          else
+            tar -czf $name.tar.gz $name
+          fi
+          rm -r $name
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  github-release:
+    needs: [check, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Release notes: the CHANGELOG section for this version.
+          awk -v v="# ${{ needs.check.outputs.version }}" \
+            '$0 == v {on=1; next} /^# / && on {exit} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
+
+  npm:
+    needs: [check, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart compile js -O2 --no-source-maps node/bitanon.dart -o npm/lib/bitanon.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: node tool/check_cli.mjs node npm/bin/bitanon.js
+      - run: cp LICENSE npm/LICENSE
+      - run: npm publish --access public --provenance
+        working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

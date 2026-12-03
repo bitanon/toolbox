@@ -1,0 +1,21 @@
+{
+  "name": "bitanon",
+  "version": "0.1.0",
+  "description": "Hash, encode, encrypt and generate on your machine: the Bitanon Toolbox as a command and an MCP server.",
+  "keywords": ["hash", "sha256", "base64", "argon2", "aes", "encryption", "uuid", "totp", "mcp", "mcp-server", "cli"],
+  "homepage": "https://bitanon.dev/toolbox/cli/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bitanon/toolbox.git"
+  },
+  "bugs": "https://github.com/bitanon/toolbox/issues",
+  "license": "BSD-3-Clause",
+  "author": "Sudipto Chandra",
+  "bin": {
+    "bitanon": "bin/bitanon.js"
+  },
+  "files": ["bin/", "lib/bitanon.js"],
+  "engines": {
+    "node": ">=18"
+  }
+}
