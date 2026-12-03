@@ -46,6 +46,31 @@ the person using the tool.
 
 ## Command line
 
+Linux and macOS (installs to `~/.local/bin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/bitanon/toolbox/main/install.sh | sh
+```
+
+Windows (PowerShell; installs to `%LOCALAPPDATA%\bitanon\bin` and adds it to
+your `PATH`):
+
+```powershell
+irm https://raw.githubusercontent.com/bitanon/toolbox/main/install.ps1 | iex
+```
+
+Both download the binary for your system from the latest
+[release](https://github.com/bitanon/toolbox/releases) and check it against
+the release's `SHA256SUMS`. Set `BITANON_VERSION` to pick a version, or
+`BITANON_INSTALL_DIR` to install elsewhere. You can also download a binary
+from the releases page yourself, or, with the Dart SDK, install from source:
+
+```sh
+dart pub global activate --source git https://github.com/bitanon/toolbox
+```
+
+### Use
+
 ```sh
 bitanon hash abc
 bitanon hash --file archive.zip --algorithm sha256,blake2b256
@@ -59,11 +84,6 @@ Data comes from the argument, `--file`, or standard input (read byte for
 byte). `--json` prints the full result. Exit codes: 0 success, 1 failure or
 no match, 2 usage mistake.
 
-Install: download the binary for Linux, macOS or Windows from
-[releases](https://github.com/bitanon/toolbox/releases) and put it on your
-`PATH`, or, with the Dart SDK, run
-`dart pub global activate --source git https://github.com/bitanon/toolbox`.
-
 ## MCP server
 
 `bitanon mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
@@ -74,12 +94,12 @@ from disk and makes no network requests.
 ```json
 {
   "mcpServers": {
-    "bitanon": { "command": "/path/to/bitanon", "args": ["mcp"] }
+    "bitanon": { "command": "/home/you/.local/bin/bitanon", "args": ["mcp"] }
   }
 }
 ```
 
-With Claude Code: `claude mcp add bitanon -- /path/to/bitanon mcp`. If
+With Claude Code: `claude mcp add bitanon -- ~/.local/bin/bitanon mcp`. If
 `bitanon` is on your `PATH`, the bare name works as the command.
 
 ## Development
