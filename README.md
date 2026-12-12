@@ -4,6 +4,15 @@ Hash, encode, encrypt and generate in your browser at
 **[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**, on the command line
 with `bitanon`, or from an AI agent with `bitanon mcp`.
 
+- Hashes, HMAC, Argon2, bcrypt, scrypt and PBKDF2
+- Hex, Base32, Base58, Base64, Base85 and URL encoding
+- AES, ChaCha20-Poly1305 and ML-KEM encryption
+- UUIDs, secure random, TOTP and HOTP codes
+- Runs on your device, and nothing is uploaded
+- Checked against official test vectors before every deploy
+
+## Verified, private, open
+
 - **Verified.** Every tool runs on a Bitanon library ([convertlib](https://bitanon.dev/convertlib/),
   [hashlib](https://bitanon.dev/hashlib/), [cipherlib](https://bitanon.dev/cipherlib/))
   that is tested against the official test vectors of its specification. This
