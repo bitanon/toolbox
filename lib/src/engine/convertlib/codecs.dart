@@ -323,6 +323,7 @@ Map<String, Object?> crypt(Args a) {
   final input = a.str('input').trim();
   if (input.isEmpty) throw const ToolError('Enter a password hash string.');
   final data = fromCrypt(input);
+  final bcrypt = RegExp(r'^2[abxy]?$').hasMatch(data.id);
   String? decoded(String? Function() f) {
     try {
       final v = f();
@@ -338,6 +339,28 @@ Map<String, Object?> crypt(Args a) {
   if (data.version != null) s.add('print(data.versionInt());');
   for (final k in data.params?.keys ?? const <String>[]) {
     s.add("print(data.getParam('$k'));");
+  }
+  if (bcrypt) {
+    // bcrypt is older than the PHC format: its "salt" field is the cost,
+    // and the last field holds the salt (22 characters) and the hash.
+    final rest = data.hash ?? '';
+    s.note('bcrypt: the cost, then 22 characters of salt, then the hash');
+    s.add('print(data.salt); // the cost');
+    s.add('print(data.hash!.substring(0, 22)); // the salt');
+    s.add('print(data.hash!.substring(22)); // the hash');
+    return {
+      'id': data.id,
+      'version': null,
+      'params': {'cost': data.salt},
+      'salt': rest.length >= 22 ? rest.substring(0, 22) : rest,
+      'saltHex': null,
+      'hash': rest.length > 22 ? rest.substring(22) : null,
+      'hashHex': null,
+      'note': 'bcrypt predates the PHC format: its second field is the cost, '
+          'and its last field is 22 characters of salt and then the hash, '
+          "in bcrypt's own Base64 alphabet.",
+      'dart': '$s',
+    };
   }
   if (data.salt != null) s.add('print(data.salt);');
   if (data.hash != null) s.add('print(data.hash);');
