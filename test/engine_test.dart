@@ -902,6 +902,16 @@ void main() {
   });
 
   group('crypt', () {
+    test('bcrypt keeps its cost, salt and hash apart', () {
+      final r = ok('crypt', {
+        'input':
+            r'$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW',
+      });
+      expect(r['id'], '2a');
+      expect(r['params'], {'cost': '05'});
+      expect(r['salt'], 'CCCCCCCCCCCCCCCCCCCCC.');
+      expect(r['hash'], 'E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW');
+    });
     test('fields of a PHC string', () {
       final r = ok('crypt', {
         'input': r'$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHQ$AAECAwQFBgc',

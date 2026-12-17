@@ -51,7 +51,11 @@ void main(List<String> a) {
     'crypt': {
       'input': r'$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHQ$AAECAwQFBgc'
     },
+    'crypt_bcrypt': {
+      'input': r'$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW'
+    },
     'hash': {'input': 'abc'},
+    'hash_file': {'input': 'ab' * 4096, 'inputFormat': 'hex'},
     'hash_all': {'input': 'abc', 'algorithms': hashAlgorithms.keys.toList()},
     'hash_x': {
       'input': 'abc',
