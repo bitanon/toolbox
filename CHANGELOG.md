@@ -1,4 +1,4 @@
-# _next_
+# 0.2.0
 
 - **Breaking:** on cipherlib 0.10, hashlib 4.2 and convertlib 4.4. The `aes` operation is now `blockCipher` (the `aes` op and tool name still work); its CCM mode moved to `aeadEncrypt`/`aeadDecrypt` as `aes-ccm`. AES-XTS refuses a key whose two halves are equal, as cipherlib 0.10 does. Format ids are now the names of convertlib's `Codecs` (`base64UrlSafeNoPadding`, `base32Crockford`, ...); the 0.1 ids still work.
 - Every result carries `dart`: a program, on the libraries' public API, that gives the same answer. `bitanon <tool> --dart` prints it; MCP results leave it out. `tool/check_snippets.dart` checks that each one compiles and runs.
