@@ -6,9 +6,9 @@
 /// platform-free.
 library;
 
-export 'src/call.dart' show callTool, checkArguments;
-export 'src/catalog.dart' show Param, Tool, findTool, formats, tools;
-export 'src/cli.dart' show overview, render, runCli, toolHelp;
-export 'src/host.dart' show Host, HostError;
-export 'src/mcp.dart' show McpServer, mcpProtocolVersions, serveMcp;
-export 'src/version.dart' show toolboxVersion;
+export 'src/frontend/call.dart' show callTool, checkArguments;
+export 'src/frontend/tools.dart' show Param, Tool, findTool, formats, tools;
+export 'src/frontend/cli.dart' show overview, render, runCli, toolHelp;
+export 'src/frontend/host.dart' show Host, HostError;
+export 'src/frontend/mcp.dart' show McpServer, mcpProtocolVersions, serveMcp;
+export 'src/frontend/version.dart' show toolboxVersion;

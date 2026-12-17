@@ -6,7 +6,7 @@
 // MCP, and as --flags for the command line), its defaults, and which
 // parameter takes data from a file or standard input.
 
-import '../engine.dart'
+import '../../engine.dart'
     show
         aeadAlgorithms,
         allBlockModes,
