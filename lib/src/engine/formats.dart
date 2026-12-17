@@ -221,10 +221,21 @@ String? utf8OrNull(List<int> bytes) => tryFromUtf8(bytes);
 
 // --------------------------------------------------------------- snippets
 
+/// Data longer than this many characters is read from a file in the Dart
+/// program instead of being written out.
+const longData = 1024;
+
 /// Dart that gives the bytes of [text] in format [id], as the engine read
 /// them.
 String bytesExpr(Snippet s, String text, String id) {
   final f = formatOf(id);
+  if (text.length > longData) {
+    // A file's worth of data would drown the lesson: read it from a file.
+    s.use('dart:io');
+    return f.id == 'text'
+        ? "toUtf8(File('input.txt').readAsStringSync())"
+        : "File('input.bin').readAsBytesSync()";
+  }
   switch (f.id) {
     case 'text':
       return 'toUtf8(${lit(text)})';
