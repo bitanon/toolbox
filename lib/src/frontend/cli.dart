@@ -397,13 +397,19 @@ String render(
         'hash': r['hash'],
       });
     case 'mlkem':
+      final message = r['message'] as Map?;
       lines({
         'name': r['name'],
-        'encapsulationKey': '${r['encapsulationKeySize']} bytes',
-        'ciphertext': '${r['ciphertextSize']} bytes',
+        'seed': r['seed'],
+        'encapsulationKey': r['encapsulationKey'],
+        'decapsulationKey': r['decapsulationKey'],
+        'ciphertext': r['ciphertext'],
+        'sharedSecret': r['sharedSecret'],
         'bobSecret': r['bobSecret'],
         'aliceSecret': r['aliceSecret'],
         'match': r['match'],
+        if (message != null) 'sealed': message['sealed'],
+        if (message != null) 'opened': message['opened'] ?? '(refused)',
       });
     default:
       lines(r);

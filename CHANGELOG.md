@@ -6,6 +6,7 @@
 - convertlib: each of its byte encodings and character sets as a `convert` format (51 in all: Base32 Geohash and z-base-32, Base64 MIME, IMAP and bcrypt, Base85 Git and IPv6, quoted-printable, UTF-16/32, Latin-1, ASCII, ...); `transcode` (Punycode, IDNA, IMAP UTF-7); `unicode` (code points and their UTF-8/16/32 bytes); `bech32` (Bech32, Bech32m, Nostr keys); `segwit` (Bitcoin addresses); `multibase`; `bigint`; `crypt` (the fields of a PHC or crypt string).
 - hashlib: BLAKE3, Whirlpool, Streebog, rapidhash, CRC-32C, CRC-16/MODBUS and /XMODEM, CRC-64/XZ, each labelled secure, legacy, fast or checksum; `mac` with keyed BLAKE2b, BLAKE2s, BLAKE3 and Poly1305; `hkdf`; Argon2 presets; TOTP codes either side of now and the `otpauth://` URI; seeded generators for `random`; UUID v8.
 - cipherlib: AES-GCM-SIV, AES-CCM and XSalsa20-Poly1305 (secretbox) as AEADs, with the sealed box (nonce, ciphertext and tag in one Base64 string); `blockCipher` adds Blowfish and Twofish; `streamCipher` for ChaCha20, XChaCha20, Salsa20, XSalsa20 and XOR; a seed for repeatable ML-KEM keys.
+- `mlkem` runs one step on its own (`mode`: `keygen`, `encaps`, `decaps`), reading the parameter set from the key or ciphertext size, and accepts the 64-byte seed in place of a decapsulation key. The exchange returns the seed and the decapsulation key, seals a `message` with XChaCha20-Poly1305 under the shared secret, and with `tamper` flips a ciphertext bit to show implicit rejection. Checked against NIST ACVP keygen and decapsulation vectors.
 
 # 0.1.0
 
