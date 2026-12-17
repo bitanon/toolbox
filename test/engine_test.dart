@@ -1221,6 +1221,14 @@ void main() {
   });
 
   group('every answer teaches', () {
+    test('a file of data is read from a file, not written out', () {
+      final dart =
+          ok('hash', {'input': 'ab' * 4096, 'inputFormat': 'hex'})['dart']
+              as String;
+      expect(dart, contains("import 'dart:io';"));
+      expect(dart, contains("File('input.bin').readAsBytesSync()"));
+      expect(dart.length, lessThan(600));
+    });
     test('results carry the Dart code', () {
       for (final (op, args) in [
         ('hash', {'input': 'abc'}),
