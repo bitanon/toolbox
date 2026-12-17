@@ -19,9 +19,9 @@ executables:
 # the known-answer tests before compiling, so a release that breaks one stops
 # the deploy instead of shipping.
 dependencies:
-  cipherlib: ^0.7.2
-  convertlib: ^3.7.0
-  hashlib: ^2.4.4
+  cipherlib: ^0.10.0
+  convertlib: ^4.4.2
+  hashlib: ^4.2.3
 
 dev_dependencies:
   lints: ^6.0.0

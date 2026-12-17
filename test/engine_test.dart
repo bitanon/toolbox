@@ -638,40 +638,53 @@ void main() {
       both('cfb8', '6bc1bee22e409f96e93d7e117393172aae2d',
           '3b79424c9c0dd436bace9e0ed4586a4f32b9');
     });
-    // RFC 3610 section 8, packet vector #1 (M = 8, 8-byte header as AAD)
-    test('CCM (RFC 3610 #1)', () {
-      final r = ok('aes', {
-        'mode': 'ccm',
-        'key': 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf',
-        'iv': '00000003020100a0a1a2a3a4a5',
-        'aadFormat': 'hex',
-        'aad': '0001020304050607',
-        'tagSize': 8,
-        'input': '08090a0b0c0d0e0f101112131415161718191a1b1c1d1e',
-        'inputFormat': 'hex',
-      });
-      expect(r['value'],
-          '588c979a61c663d2f066d0c2c0f989806d5f6b61dac38417e8d12cfdf926e0');
-      final tampered = (r['value'] as String).replaceRange(0, 2, '59');
-      expect(
-          error('aes', {
-            'mode': 'ccm',
-            'direction': 'decrypt',
+    // RFC 3610 section 8, packet vector #1 (M = 8, 8-byte header as AAD).
+    // CCM is authenticated, so it lives on the AEAD tool.
+    test('CCM (RFC 3610 #1) on the AEAD tool', () {
+      Map<String, Object?> args(Map<String, Object?> more) => {
+            'algorithm': 'aes-ccm',
             'key': 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf',
-            'iv': '00000003020100a0a1a2a3a4a5',
+            'nonce': '00000003020100a0a1a2a3a4a5',
             'aadFormat': 'hex',
             'aad': '0001020304050607',
             'tagSize': 8,
-            'input': tampered,
-            'inputFormat': 'hex',
-          }),
+            ...more,
+          };
+      final r = ok(
+          'aeadEncrypt',
+          args({
+            'plaintext': '08090a0b0c0d0e0f101112131415161718191a1b1c1d1e',
+            'plaintextFormat': 'hex',
+          }));
+      expect('${r['ciphertext']}${r['tag']}',
+          '588c979a61c663d2f066d0c2c0f989806d5f6b61dac38417e8d12cfdf926e0');
+      final opened = ok(
+          'aeadDecrypt',
+          args({
+            'ciphertext': r['ciphertext'],
+            'tag': r['tag'],
+          }));
+      expect(opened['hex'], '08090a0b0c0d0e0f101112131415161718191a1b1c1d1e');
+      expect(
+          error(
+              'aeadDecrypt',
+              args({
+                'ciphertext': '59${(r['ciphertext'] as String).substring(2)}',
+                'tag': r['tag'],
+              })),
           contains('Authentication failed'));
+      expect(error('aes', {'mode': 'ccm', 'key': '00' * 16, 'input': 'x'}),
+          contains('AEAD tool'));
     });
-    // IEEE 1619-2007 annex B, vector 1 (all-zero key, tweak and data)
-    test('XTS (IEEE 1619 vector 1)', () {
-      both('xts', '00' * 32,
-          '917cf69ebd68b2ec9b9fe9a3eadda692cd43d2f59598ed858c02c2652fbf922e',
-          k: '00' * 32, v: '00' * 16);
+    // IEEE 1619-2007 annex B, vector 2: key1 = 11.., key2 = 22.., data
+    // unit 0x3333333333 (the tweak, little-endian), 32 bytes of 44.
+    // (Vector 1 has an all-zero key, whose equal halves cipherlib refuses.)
+    test('XTS (IEEE 1619 vector 2)', () {
+      both('xts', '44' * 32,
+          'c454185e6a16936e39334038acef838bfb186fff7480adc4289382ecd6d394f0',
+          k: '${'11' * 16}${'22' * 16}', v: '3333333333${'00' * 11}');
+      expect(error('aes', {'mode': 'xts', 'key': '00' * 32, 'input': 'x' * 16}),
+          contains('differ'));
     });
     // OpenSSL test/igetest.c, first known-answer vector (from Ben Laurie's
     // IGE paper): key 00..0f, IV 00..1f, 32 zero bytes.
@@ -727,6 +740,504 @@ void main() {
     test('random IV is returned on encrypt', () {
       final r = ok('aes', {'mode': 'cbc', 'key': key, 'input': 'hi'});
       expect((r['iv'] as String).length, 32);
+    });
+  });
+
+  // ------------------------------------------------------------ convertlib
+
+  group('formats', () {
+    String conv(String input, String from, String to) =>
+        ok('convert', {'input': input, 'from': from, 'to': to})['value']
+            as String;
+
+    test('every Codecs byte encoding and charset is a format', () {
+      final ids = byteFormats.map((f) => f.id).toSet();
+      for (final id in ['base32Geohash', 'base64Bcrypt', 'z85', 'utf16le']) {
+        expect(ids, contains(id));
+      }
+      expect(ok('formats', {})['formats'], hasLength(byteFormats.length));
+    });
+    // RFC 4648 section 10
+    test('Base32hex', () {
+      expect(conv('foobar', 'text', 'base32Hex'), 'CPNMUOJ1E8======');
+    });
+    test('quoted-printable (RFC 2045)', () {
+      expect(conv('café', 'text', 'quotedPrintable'), 'caf=C3=A9');
+      expect(conv('caf=C3=A9', 'quotedPrintable', 'text'), 'café');
+    });
+    test('character sets on either side', () {
+      expect(conv('A€', 'utf16le', 'hex'), '4100ac20');
+      expect(conv('4100ac20', 'hex', 'utf16le'), 'A€');
+      expect(conv('é', 'latin1', 'hex'), 'e9');
+      expect(conv('A', 'utf32be', 'hex'), '00000041');
+    });
+    test('0.1 names still work', () {
+      expect(conv('foobar', 'text', 'base64url-nopad'), 'Zm9vYmFy');
+      expect(conv('ff', 'hex', 'base32-crockford'), 'ZW');
+    });
+  });
+
+  group('transcode', () {
+    // RFC 3501 section 5.1.3
+    test('IMAP UTF-7', () {
+      final r = ok('transcode', {
+        'codec': 'imapUtf7',
+        'input': '~peter/mail/台北/日本語',
+      });
+      expect(r['value'], '~peter/mail/&U,BTFw-/&ZeVnLIqe-');
+      expect(
+          ok('transcode', {
+            'codec': 'imapUtf7',
+            'direction': 'decode',
+            'input': r['value'],
+          })['value'],
+          '~peter/mail/台北/日本語');
+    });
+  });
+
+  group('unicode', () {
+    test('code points and their bytes', () {
+      final r = ok('unicode', {'input': 'é😀'});
+      expect(r['codePoints'], 2);
+      expect(r['utf16Units'], 3);
+      expect(r['utf8Bytes'], 6);
+      final chars = (r['characters'] as List).cast<Map>();
+      expect(chars[0]['codePoint'], 'U+00E9');
+      expect(chars[0]['utf8'], 'c3 a9');
+      expect(chars[1]['codePoint'], 'U+1F600');
+      expect(chars[1]['utf8'], 'f0 9f 98 80');
+      expect(chars[1]['utf16'], 'd8 3d de 00');
+    });
+  });
+
+  group('bech32 and segwit', () {
+    // NIP-19 example key (also in convertlib's README)
+    const key =
+        '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
+    const npub =
+        'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg';
+    test('Nostr public key', () {
+      expect(ok('bech32', {'hrp': 'npub', 'input': key})['value'], npub);
+      final r = ok('bech32', {'direction': 'decode', 'input': npub});
+      expect(r['hrp'], 'npub');
+      expect(r['hex'], key);
+      expect(r['variant'], 'bech32');
+    });
+    test('a typo fails the checksum', () {
+      expect(
+          error('bech32', {
+            'direction': 'decode',
+            'input': npub.replaceFirst('0elf', '0elg'),
+          }),
+          contains('checksum'));
+    });
+    // BIP 173 and BIP 350 test vectors
+    test('P2WPKH (BIP 173)', () {
+      final r = ok('segwit', {
+        'input': 'BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4',
+      });
+      expect(r['hrp'], 'bc');
+      expect(r['version'], 0);
+      expect(r['program'], '751e76e8199196d454941c45d1b3a323f1433bd6');
+      expect(r['type'], startsWith('P2WPKH'));
+      expect(
+          ok('segwit', {
+            'direction': 'encode',
+            'hrp': 'bc',
+            'version': 0,
+            'input': '751e76e8199196d454941c45d1b3a323f1433bd6',
+          })['value'],
+          'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4');
+    });
+    test('Taproot (BIP 350)', () {
+      final r = ok('segwit', {
+        'input':
+            'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0',
+      });
+      expect(r['version'], 1);
+      expect(r['encoding'], 'bech32m');
+      expect(r['program'],
+          '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798');
+      expect(r['type'], startsWith('P2TR'));
+    });
+  });
+
+  group('multibase', () {
+    // The multibase spec's "yes mani !" examples
+    test('encodes in every base', () {
+      final r = ok('multibase', {'input': 'yes mani !'});
+      final by = {
+        for (final x in (r['results'] as List).cast<Map>())
+          x['base']: x['value']
+      };
+      expect(by['base16'], 'f796573206d616e692021');
+      expect(by['base64'], 'meWVzIG1hbmkgIQ');
+      expect(by['base58Btc'], 'z7paNL19xttacUY');
+    });
+    test('decodes by its prefix', () {
+      final r = ok('multibase', {
+        'direction': 'decode',
+        'input': 'z7paNL19xttacUY',
+      });
+      expect(r['base'], 'base58Btc');
+      expect(r['text'], 'yes mani !');
+      expect(error('multibase', {'direction': 'decode', 'input': '?x'}),
+          contains('prefix'));
+    });
+  });
+
+  group('bigint', () {
+    test('bytes to a number, both byte orders', () {
+      expect(ok('bigint', {'input': '03f1'})['decimal'], '1009');
+      expect(ok('bigint', {'input': '03f1', 'byteOrder': 'little'})['decimal'],
+          '61699');
+    });
+    test('a number to bytes', () {
+      final r = ok('bigint', {'direction': 'toBytes', 'input': '1009'});
+      expect(r['hex'], '03f1');
+      expect(
+          ok('bigint', {'direction': 'toBytes', 'input': '0xdeadbeef'})['hex'],
+          'deadbeef');
+    });
+  });
+
+  group('crypt', () {
+    test('fields of a PHC string', () {
+      final r = ok('crypt', {
+        'input': r'$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHQ$AAECAwQFBgc',
+      });
+      expect(r['id'], 'argon2id');
+      expect(r['version'], '19');
+      expect(r['params'], {'m': '65536', 't': '3', 'p': '4'});
+      expect(r['saltHex'], '73616c7473616c74');
+      expect(r['hashHex'], '0001020304050607');
+    });
+  });
+
+  // ------------------------------------------------------------ hashlib
+
+  group('more hashes', () {
+    test('BLAKE3 of "" (BLAKE3 spec test vectors)', () {
+      expect(hashOf('blake3', ''),
+          'af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262');
+    });
+    test('BLAKE3 is an XOF: a longer output extends the shorter', () {
+      final r = ok('hash', {
+        'input': 'abc',
+        'algorithms': ['blake3'],
+        'outputBits': 512,
+      });
+      final long = ((r['results'] as List).single as Map)['value'] as String;
+      expect(long, hasLength(128));
+      expect(long, startsWith(hashOf('blake3', 'abc')));
+    });
+    test('Whirlpool of "" (ISO/IEC 10118-3)', () {
+      expect(
+          hashOf('whirlpool', ''),
+          '19fa61d75522a4669b44e39c1d2e1726c530232130d407f89afee0964997f7a7'
+          '3e83be698b288febcf88e3e03c4f0757ea8964e59b63d93708b138cc42a66eb3');
+    });
+    // Check values for "123456789" from the reveng CRC catalogue
+    test('CRC variants', () {
+      expect(hashOf('crc32c', '123456789'), 'e3069283');
+      expect(hashOf('crc16', '123456789'), 'bb3d');
+      expect(hashOf('crc16-modbus', '123456789'), '4b37');
+      expect(hashOf('crc16-xmodem', '123456789'), '31c3');
+      expect(hashOf('crc64-xz', '123456789'), '995dc9bbdf1939fa');
+    });
+    test('each result names its kind', () {
+      final r = ok('hash', {
+        'input': 'x',
+        'algorithms': ['sha256', 'md5', 'xxh3', 'crc32'],
+      });
+      expect([for (final x in (r['results'] as List).cast<Map>()) x['kind']],
+          ['secure', 'legacy', 'fast', 'checksum']);
+    });
+  });
+
+  group('mac', () {
+    // RFC 8439 section 2.5.2
+    test('Poly1305', () {
+      final r = ok('mac', {
+        'algorithm': 'poly1305',
+        'key':
+            '85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b',
+        'keyFormat': 'hex',
+        'message': 'Cryptographic Forum Research Group',
+      });
+      expect(r['value'], 'a8061dc1305136c6c22b8baf0c0127a9');
+      expect(r['note'], contains('one-time'));
+    });
+    test('keyed BLAKE3 needs a 32-byte key', () {
+      expect(
+          ok('mac', {
+            'algorithm': 'blake3',
+            'key': '00' * 32,
+            'keyFormat': 'hex',
+            'message': 'x',
+          })['value'],
+          hasLength(64));
+      expect(error('mac', {'algorithm': 'blake3', 'key': 'k', 'message': 'x'}),
+          contains('32 bytes'));
+    });
+  });
+
+  group('hkdf', () {
+    // RFC 5869 appendix A.1
+    test('RFC 5869 test case 1', () {
+      final r = ok('hkdf', {
+        'ikm': '0b' * 22,
+        'salt': '000102030405060708090a0b0c',
+        'info': 'f0f1f2f3f4f5f6f7f8f9',
+        'infoFormat': 'hex',
+        'length': 42,
+      });
+      expect(
+          r['hex'],
+          '3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf'
+          '34007208d5b887185865');
+    });
+  });
+
+  group('otp extras', () {
+    // RFC 4226 appendix D: counters 0, 1, 2 in 8 digits
+    test('TOTP shows the codes either side', () {
+      final r = ok('totp', {
+        'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        'digits': 8,
+        'time': 59,
+      });
+      expect(r['previous'], '84755224');
+      expect(r['code'], '94287082');
+      expect(r['next'], '37359152');
+      expect(r['counter'], 1);
+    });
+    test('TOTP URI for authenticator apps', () {
+      final r = ok('totp', {
+        'secret': 'JBSWY3DPEHPK3PXP',
+        'label': 'alice@example.com',
+        'issuer': 'Example',
+      });
+      expect(r['uri'], startsWith('otpauth://totp/'));
+      expect(r['uri'], contains('secret=JBSWY3DPEHPK3PXP'));
+    });
+  });
+
+  group('random extras', () {
+    test('a seeded generator repeats; the result says so', () {
+      Map<String, Object?> seeded() =>
+          ok('random', {'generator': 'xxh64', 'seed': 7, 'length': 16});
+      expect(seeded()['value'], seeded()['value']);
+      expect(seeded()['note'], contains('deterministic'));
+      expect(ok('random', {'length': 16})['note'], isNull);
+    });
+    test('UUID v8', () {
+      final v = (ok('uuid', {'version': 8})['values'] as List).single as String;
+      expect(v[14], '8');
+    });
+  });
+
+  group('passwords extras', () {
+    test('Argon2 presets and the fields of the hash', () {
+      final r = ok('argon2Hash', {
+        'password': 'pw',
+        'salt': 'saltsalt',
+        'preset': 'test',
+      });
+      final parts = r['parts'] as Map;
+      expect(parts['id'], 'argon2id');
+      expect(parts['params'], {'m': '32', 't': '3', 'p': '4'});
+      expect(
+          ok('argon2Verify', {'password': 'pw', 'encoded': r['encoded']})[
+              'match'],
+          isTrue);
+    });
+  });
+
+  // ------------------------------------------------------------ cipherlib
+
+  group('more AEADs', () {
+    const plain = "Ladies and Gentlemen of the class of '99: If I could offer "
+        'you only one tip for the future, sunscreen would be it.';
+    String key80() => List.generate(32, (i) => 0x80 + i)
+        .map((b) => b.toRadixString(16))
+        .join();
+    // RFC 8439 section 2.8.2
+    test('ChaCha20-Poly1305 (RFC 8439)', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'chacha20-poly1305',
+        'key': key80(),
+        'nonce': '070000004041424344454647',
+        'aad': '50515253c0c1c2c3c4c5c6c7',
+        'aadFormat': 'hex',
+        'plaintext': plain,
+      });
+      expect(r['ciphertext'], startsWith('d31a8d34648e60db7b86afbc53ef7ec2'));
+      expect(r['tag'], '1ae10b594f09e26a7e902ecbd0600691');
+    });
+    // draft-irtf-cfrg-xchacha-03 appendix A.3.1
+    test('XChaCha20-Poly1305 (XChaCha draft)', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'xchacha20-poly1305',
+        'key': key80(),
+        'nonce': '404142434445464748494a4b4c4d4e4f5051525354555657',
+        'aad': '50515253c0c1c2c3c4c5c6c7',
+        'aadFormat': 'hex',
+        'plaintext': plain,
+      });
+      expect(r['ciphertext'], startsWith('bd6d179d3e83d43b9576579493c0e939'));
+      expect(r['tag'], 'c0875924c1c7987947deafd8780acf49');
+      // The sealed box opens, and a changed byte does not.
+      final opened = ok('aeadDecrypt', {
+        'algorithm': 'xchacha20-poly1305',
+        'key': key80(),
+        'sealed': r['sealed'],
+        'aad': '50515253c0c1c2c3c4c5c6c7',
+        'aadFormat': 'hex',
+      });
+      expect(opened['text'], plain);
+      expect(
+          error('aeadDecrypt', {
+            'algorithm': 'xchacha20-poly1305',
+            'key': key80(),
+            'sealed': r['sealed'],
+          }),
+          contains('Authentication failed'));
+    });
+    // RFC 8452 appendix C.1
+    test('AES-GCM-SIV (RFC 8452)', () {
+      Map<String, Object?> siv(String pt) => ok('aeadEncrypt', {
+            'algorithm': 'aes-gcm-siv',
+            'key': '01${'00' * 15}',
+            'nonce': '03${'00' * 11}',
+            'plaintext': pt,
+            'plaintextFormat': 'hex',
+          });
+      expect(siv('')['tag'], 'dc20e2d83f25705bb49e439eca56de25');
+      final r = siv('0100000000000000');
+      expect('${r['ciphertext']}${r['tag']}',
+          'b5d839330ac7b786578782fff6013b815b287c22493a364c');
+    });
+    test('XSalsa20-Poly1305 puts the tag first and takes no AAD', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'xsalsa20-poly1305',
+        'key': '00' * 32,
+        'plaintext': 'hi',
+      });
+      expect([for (final p in (r['layout'] as List).cast<Map>()) p['part']],
+          ['nonce', 'tag', 'ciphertext']);
+      expect(
+          error('aeadEncrypt', {
+            'algorithm': 'xsalsa20-poly1305',
+            'key': '00' * 32,
+            'plaintext': 'hi',
+            'aad': 'x',
+          }),
+          contains('no associated data'));
+    });
+  });
+
+  group('block ciphers', () {
+    Map<String, Object?> block(
+            String cipher, String mode, String key, String input) =>
+        ok('blockCipher', {
+          'cipher': cipher,
+          'mode': mode,
+          'key': key,
+          'input': input,
+          'inputFormat': 'hex',
+          'padding': 'none',
+        });
+    // Schneier's Blowfish vectors, first entry
+    test('Blowfish ECB', () {
+      expect(block('blowfish', 'ecb', '00' * 8, '00' * 8)['value'],
+          '4ef997456198dd78');
+    });
+    // Twofish paper, ecb_tbl.txt, KEYSIZE=128 I=1
+    test('Twofish ECB', () {
+      expect(block('twofish', 'ecb', '00' * 16, '00' * 16)['value'],
+          '9f589f5cf6122c32b6bfec2f2ae8c35a');
+    });
+    test('a mode the cipher lacks', () {
+      expect(
+          error('blockCipher', {
+            'cipher': 'blowfish',
+            'mode': 'xts',
+            'key': '00' * 16,
+            'input': 'x',
+          }),
+          contains('no "xts" mode'));
+    });
+  });
+
+  group('stream ciphers', () {
+    // RFC 8439 section 2.4.2
+    test('ChaCha20 (RFC 8439)', () {
+      final r = ok('streamCipher', {
+        'cipher': 'chacha20',
+        'key': List.generate(32, (i) => i)
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join(),
+        'nonce': '000000000000004a00000000',
+        'counter': 1,
+        'input': "Ladies and Gentlemen of the class of '99: If I could offer "
+            'you only one tip for the future, sunscreen would be it.',
+      });
+      expect(r['value'], startsWith('6e2e359a2568f98041ba0728dd0d6981'));
+      final back = ok('streamCipher', {
+        'cipher': 'chacha20',
+        'direction': 'decrypt',
+        'key': List.generate(32, (i) => i)
+            .map((b) => b.toRadixString(16).padLeft(2, '0'))
+            .join(),
+        'nonce': '000000000000004a00000000',
+        'counter': 1,
+        'input': r['value'],
+      });
+      expect(back['text'], startsWith('Ladies and Gentlemen'));
+    });
+    test('XOR', () {
+      expect(
+          ok('streamCipher', {
+            'cipher': 'xor',
+            'key': '01',
+            'input': 'ff00',
+            'inputFormat': 'hex',
+          })['value'],
+          'fe01');
+    });
+  });
+
+  group('ML-KEM', () {
+    test('a seed makes the key pair repeatable', () {
+      final seed = '42' * 64;
+      final a = ok('mlkem', {'level': 512, 'seed': seed});
+      final b = ok('mlkem', {'level': 512, 'seed': seed});
+      expect(a['encapsulationKey'], b['encapsulationKey']);
+      expect(a['encapsulationKeySize'], 800);
+      expect(a['ciphertextSize'], 768);
+      expect(a['match'], isTrue);
+    });
+  });
+
+  group('every answer teaches', () {
+    test('results carry the Dart code', () {
+      for (final (op, args) in [
+        ('hash', {'input': 'abc'}),
+        ('convert', {'input': 'x', 'to': 'base58'}),
+        (
+          'aeadEncrypt',
+          {
+            'key': '00' * 32,
+            'algorithm': 'xchacha20-poly1305',
+            'plaintext': 'x'
+          }
+        ),
+        ('mlkem', <String, Object?>{}),
+      ]) {
+        final dart = ok(op, args)['dart'] as String;
+        expect(dart, startsWith('import '), reason: op);
+      }
     });
   });
 }

@@ -1,3 +1,12 @@
+# _next_
+
+- **Breaking:** on cipherlib 0.10, hashlib 4.2 and convertlib 4.4. The `aes` operation is now `blockCipher` (the `aes` op and tool name still work); its CCM mode moved to `aeadEncrypt`/`aeadDecrypt` as `aes-ccm`. AES-XTS refuses a key whose two halves are equal, as cipherlib 0.10 does. Format ids are now the names of convertlib's `Codecs` (`base64UrlSafeNoPadding`, `base32Crockford`, ...); the 0.1 ids still work.
+- Every result carries `dart`: a program, on the libraries' public API, that gives the same answer. `bitanon <tool> --dart` prints it; MCP results leave it out. `tool/check_snippets.dart` checks that each one compiles and runs.
+- Tools are grouped by the library they run on, and each names it in its help, with a link to its documentation.
+- convertlib: each of its byte encodings and character sets as a `convert` format (51 in all: Base32 Geohash and z-base-32, Base64 MIME, IMAP and bcrypt, Base85 Git and IPv6, quoted-printable, UTF-16/32, Latin-1, ASCII, ...); `transcode` (Punycode, IDNA, IMAP UTF-7); `unicode` (code points and their UTF-8/16/32 bytes); `bech32` (Bech32, Bech32m, Nostr keys); `segwit` (Bitcoin addresses); `multibase`; `bigint`; `crypt` (the fields of a PHC or crypt string).
+- hashlib: BLAKE3, Whirlpool, Streebog, rapidhash, CRC-32C, CRC-16/MODBUS and /XMODEM, CRC-64/XZ, each labelled secure, legacy, fast or checksum; `mac` with keyed BLAKE2b, BLAKE2s, BLAKE3 and Poly1305; `hkdf`; Argon2 presets; TOTP codes either side of now and the `otpauth://` URI; seeded generators for `random`; UUID v8.
+- cipherlib: AES-GCM-SIV, AES-CCM and XSalsa20-Poly1305 (secretbox) as AEADs, with the sealed box (nonce, ciphertext and tag in one Base64 string); `blockCipher` adds Blowfish and Twofish; `streamCipher` for ChaCha20, XChaCha20, Salsa20, XSalsa20 and XOR; a seed for repeatable ML-KEM keys.
+
 # 0.1.0
 
 - Add the `bitanon` command and `bitanon mcp`, an MCP server on stdio, over the same engine. They ship as native binaries for Linux, macOS and Windows.

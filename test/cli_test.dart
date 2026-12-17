@@ -213,7 +213,9 @@ void main() {
         expect(help, contains(t.name));
       }
       expect((await cli(['--version'])).$2, 'bitanon $toolboxVersion\n');
-      expect((await cli(['aes', '--help'])).$2, contains('--tag-size <n>'));
+      expect((await cli(['aead-encrypt', '--help'])).$2,
+          contains('--tag-size <n>'));
+      expect((await cli(['aes', '--help'])).$2, contains('--cipher <value>'));
       expect((await cli(['help', 'hash'])).$2, contains('sha3-256'));
     });
 
