@@ -52,14 +52,41 @@ const _paddings = {
 /// Paddings `blockCipher` takes.
 List<String> get paddingNames => _paddings.keys.toList();
 
-const _names = {'aes': 'AES', 'blowfish': 'Blowfish', 'twofish': 'Twofish'};
+/// Display names of the block modes.
+const blockModeNames = {
+  'cbc': 'CBC',
+  'ctr': 'CTR',
+  'ecb': 'ECB',
+  'cfb': 'CFB (128-bit)',
+  'cfb8': 'CFB8',
+  'ofb': 'OFB',
+  'pcbc': 'PCBC',
+  'ige': 'IGE',
+  'xts': 'XTS (disk encryption)',
+};
+
+/// Display names of the paddings.
+const paddingLabels = {
+  'pkcs7': 'PKCS#7',
+  'ansi': 'ANSI X9.23',
+  'byte': 'ISO/IEC 7816-4',
+  'zero': 'Zero bytes',
+  'none': 'None',
+};
+
+/// The ciphers of `blockCipher`: id -> (name, block size in bytes).
+const blockCiphers = {
+  'aes': ('AES', 16),
+  'twofish': ('Twofish', 16),
+  'blowfish': ('Blowfish', 8),
+};
 
 typedef _Run = Uint8List Function(List<int> data, List<int> iv);
 
 /// `blockCipher` (and `aes`): a block cipher in one of its modes.
 Map<String, Object?> blockCipher(Args a) {
   final cipher = a.choice('cipher', 'aes');
-  final title = _names[cipher] ??
+  final title = blockCiphers[cipher]?.$1 ??
       (throw ToolError('Unknown cipher "$cipher". Choose aes, blowfish or '
           'twofish.'));
   final mode = a.choice('mode', 'cbc');

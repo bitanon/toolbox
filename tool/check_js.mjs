@@ -108,6 +108,7 @@ const checks = [
   ['Twofish', () => run('blockCipher', { cipher: 'twofish', mode: 'ecb', key: '00'.repeat(16), input: '00'.repeat(16), inputFormat: 'hex', padding: 'none' }).value, '9f589f5cf6122c32b6bfec2f2ae8c35a'],
   ['Seeded RNG repeats', () => run('random', { generator: 'xxh64', seed: 7, length: 16 }).value === run('random', { generator: 'xxh64', seed: 7, length: 16 }).value, true],
   ['Results carry Dart code', () => run('hash', { input: 'abc' }).dart.startsWith('import '), true],
+  ['Options list every hash', () => run('options', {}).hashes.length === run('hash', { input: '' }).results.length, true],
   ['ML-KEM-768', () => run('mlkem', { level: 768 }).match, true],
   // NIST ACVP ML-KEM-keyGen-FIPS203 AFT, ML-KEM-768 tcId 26 (SHA-256 of ek)
   ['ML-KEM keygen', () => hash('sha256', run('mlkem', { mode: 'keygen', level: 768, seed: 'E582B7D75E6C80B05AE392A1FC9F7153B12390FD99930368CC67A768BAEBC8A01CDACB8740C0B87C4A379575F187B367CBFA3B300BF591B109F79816E9CBE8F0' }).encapsulationKey, 'hex'), '4158f6afb5e516c99f1da07da8c651348422b17c1f4e9a08ad73fb1f91249b3e'],

@@ -17,6 +17,7 @@ import 'hashlib/hashes.dart';
 import 'hashlib/otp.dart';
 import 'hashlib/passwords.dart';
 import 'hashlib/random.dart';
+import 'options.dart';
 
 /// One engine operation.
 typedef Operation = ({
@@ -26,6 +27,8 @@ typedef Operation = ({
 
 /// Every operation, by the name `runJson` takes.
 final Map<String, Operation> operations = {
+  // every choice below, with display names, for front ends
+  'options': (library: 'toolbox', run: options),
   // convertlib
   'convert': (library: 'convertlib', run: convert),
   'formats': (library: 'convertlib', run: formats),
