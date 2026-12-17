@@ -11,7 +11,7 @@ import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 
 import 'call.dart';
-import 'catalog.dart';
+import 'tools.dart';
 import 'host.dart';
 import 'version.dart';
 

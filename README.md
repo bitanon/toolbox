@@ -119,9 +119,14 @@ node tool/check_cli.mjs build/bitanon    # the binary, end to end
 dart run tool/check_snippets.dart <dir>/bin   # every `dart` program (see the file)
 ```
 
-`lib/src/catalog.dart` lists the tools once; the command's flags, its help
-and the MCP schemas all come from it. Releases: bump `version:` in
-`pubspec.yaml` and `lib/src/version.dart`, rename `# _next_` in the
+Layout: `lib/src/engine/` is the engine, one folder per library
+(`convertlib/`, `hashlib/`, `cipherlib/`) and one file per topic.
+`lib/src/frontend/` holds the `bitanon` command and MCP server:
+`tools.dart` lists the tools once, and the command's flags, its help and
+the MCP schemas all come from it.
+
+Releases: bump `version:` in `pubspec.yaml` and
+`lib/src/frontend/version.dart`, rename `# _next_` in the
 CHANGELOG to `# X.Y.Z`, and push that commit to main. CI sees the untagged
 version, builds the binaries, and creates the `vX.Y.Z` tag and GitHub
 release.

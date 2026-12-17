@@ -3,8 +3,8 @@
 
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import '../engine.dart' show runJson;
-import 'catalog.dart';
+import '../../engine.dart' show runJson;
+import 'tools.dart';
 
 /// Checks [args] against [tool]'s parameters, fills in the front-end
 /// defaults and runs the engine. Returns the engine's answer:
