@@ -108,6 +108,12 @@ const checks = [
   ['Twofish', () => run('blockCipher', { cipher: 'twofish', mode: 'ecb', key: '00'.repeat(16), input: '00'.repeat(16), inputFormat: 'hex', padding: 'none' }).value, '9f589f5cf6122c32b6bfec2f2ae8c35a'],
   ['Seeded RNG repeats', () => run('random', { generator: 'xxh64', seed: 7, length: 16 }).value === run('random', { generator: 'xxh64', seed: 7, length: 16 }).value, true],
   ['Results carry Dart code', () => run('hash', { input: 'abc' }).dart.startsWith('import '), true],
+  // xxHash reference values for "abc" (seed 0); the web runs the 32-bit twins
+  ['XXH32', () => hash('xxh32', 'abc'), '32d153ff'],
+  ['XXH64', () => hash('xxh64', 'abc'), '44bc2cf5ad770999'],
+  ['XXH3-64', () => hash('xxh3', 'abc'), '78af5f94892f3950'],
+  ['XXH3-128', () => hash('xxh128', 'abc'), '06b05ab6733a618578af5f94892f3950'],
+  ['Every hash runs on the web', () => run('hash', { input: 'abc' }).results.filter((r) => typeof r.value !== 'string').map((r) => r.id).join(', '), ''],
   ['Options list every hash', () => run('options', {}).hashes.length === run('hash', { input: '' }).results.length, true],
   ['ML-KEM-768', () => run('mlkem', { level: 768 }).match, true],
   // NIST ACVP ML-KEM-keyGen-FIPS203 AFT, ML-KEM-768 tcId 26 (SHA-256 of ek)

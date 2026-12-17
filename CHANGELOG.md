@@ -8,6 +8,9 @@
 - cipherlib: AES-GCM-SIV, AES-CCM and XSalsa20-Poly1305 (secretbox) as AEADs, with the sealed box (nonce, ciphertext and tag in one Base64 string); `blockCipher` adds Blowfish and Twofish; `streamCipher` for ChaCha20, XChaCha20, Salsa20, XSalsa20 and XOR; a seed for repeatable ML-KEM keys.
 - `mlkem` runs one step on its own (`mode`: `keygen`, `encaps`, `decaps`), reading the parameter set from the key or ciphertext size, and accepts the 64-byte seed in place of a decapsulation key. The exchange returns the seed and the decapsulation key, seals a `message` with XChaCha20-Poly1305 under the shared secret, and with `tamper` flips a ciphertext bit to show implicit rejection. Checked against NIST ACVP keygen and decapsulation vectors.
 - New `options` operation: every hash, MAC, AEAD, block cipher and mode, padding, stream cipher, format, Argon2 preset, generator, UUID version and ML-KEM parameter set, with display names. bitanon.dev builds its menus from it.
+- The JavaScript checks cover XXH32, XXH64, XXH3 and XXH128 and fail if any hash gives no value on the web; the old "not available in the browser" path is gone (hashlib 4 runs every hash there).
+- `tool/check_snippets.dart` writes, analyzes and runs every `dart` program and checks that it prints the engine's answer; CI runs it.
+- The command and MCP server moved to `lib/src/frontend/`; the leftover npm build is removed.
 
 # 0.1.0
 
