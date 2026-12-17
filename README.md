@@ -120,7 +120,9 @@ dart run tool/check_snippets.dart <dir>/bin   # every `dart` program (see the fi
 ```
 
 Layout: `lib/src/engine/` is the engine, one folder per library
-(`convertlib/`, `hashlib/`, `cipherlib/`) and one file per topic.
+(`convertlib/`, `hashlib/`, `cipherlib/`) and one file per topic;
+`lib/src/engine/options.dart` lists every choice the operations take, with
+display names, and bitanon.dev builds its menus from it.
 `lib/src/frontend/` holds the `bitanon` command and MCP server:
 `tools.dart` lists the tools once, and the command's flags, its help and
 the MCP schemas all come from it.

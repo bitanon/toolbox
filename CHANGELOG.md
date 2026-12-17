@@ -7,6 +7,7 @@
 - hashlib: BLAKE3, Whirlpool, Streebog, rapidhash, CRC-32C, CRC-16/MODBUS and /XMODEM, CRC-64/XZ, each labelled secure, legacy, fast or checksum; `mac` with keyed BLAKE2b, BLAKE2s, BLAKE3 and Poly1305; `hkdf`; Argon2 presets; TOTP codes either side of now and the `otpauth://` URI; seeded generators for `random`; UUID v8.
 - cipherlib: AES-GCM-SIV, AES-CCM and XSalsa20-Poly1305 (secretbox) as AEADs, with the sealed box (nonce, ciphertext and tag in one Base64 string); `blockCipher` adds Blowfish and Twofish; `streamCipher` for ChaCha20, XChaCha20, Salsa20, XSalsa20 and XOR; a seed for repeatable ML-KEM keys.
 - `mlkem` runs one step on its own (`mode`: `keygen`, `encaps`, `decaps`), reading the parameter set from the key or ciphertext size, and accepts the 64-byte seed in place of a decapsulation key. The exchange returns the seed and the decapsulation key, seals a `message` with XChaCha20-Poly1305 under the shared secret, and with `tamper` flips a ciphertext bit to show implicit rejection. Checked against NIST ACVP keygen and decapsulation vectors.
+- New `options` operation: every hash, MAC, AEAD, block cipher and mode, padding, stream cipher, format, Argon2 preset, generator, UUID version and ML-KEM parameter set, with display names. bitanon.dev builds its menus from it.
 
 # 0.1.0
 

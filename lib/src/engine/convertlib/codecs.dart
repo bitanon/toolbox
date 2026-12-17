@@ -62,6 +62,10 @@ const _transcoders = {
   'imapUtf7': ('IMAP UTF-7', 'toImapUtf7', 'fromImapUtf7', ''),
 };
 
+/// The codecs of `transcode`, by id, with their names.
+Map<String, String> get transcoderNames =>
+    {for (final e in _transcoders.entries) e.key: e.value.$1};
+
 /// `transcode`: text to text with Punycode or IMAP's modified UTF-7.
 Map<String, Object?> transcode(Args a) {
   final id = a.choice('codec', 'punycode');

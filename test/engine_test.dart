@@ -1316,6 +1316,39 @@ void main() {
     });
   });
 
+  group('options', () {
+    test('list every choice the operations take', () {
+      final r = ok('options', {});
+      expect([for (final h in r['hashes'] as List) h['id']],
+          hashAlgorithms.keys.toList());
+      expect([
+        for (final h in r['hashes'] as List)
+          if (h['hmac'] == true) h['id']
+      ], macHashIds);
+      expect([for (final f in r['formats'] as List) f['id']],
+          [for (final f in byteFormats) f.id]);
+      expect([for (final x in r['aeads'] as List) x['id']],
+          aeadAlgorithms.keys.toList());
+      expect([for (final x in r['streamCiphers'] as List) x['id']],
+          streamCiphers.keys.toList());
+      for (final c in r['blockCiphers'] as List) {
+        expect(
+            [for (final m in c['modes'] as List) m['id']], blockModes[c['id']]);
+      }
+      expect([for (final x in r['paddings'] as List) x['id']], paddingNames);
+      expect([for (final x in r['argon2Presets'] as List) x['id']],
+          argon2Presets.keys.toList());
+      expect([for (final x in r['mlkem'] as List) x['level']],
+          mlkemSizes.keys.toList());
+      expect(r['uuidVersions'], [4, 7, 1, 6, 5, 3, 8]);
+    });
+    test('every UUID version it lists works', () {
+      for (final v in ok('options', {})['uuidVersions'] as List) {
+        ok('uuid', {'version': v, 'name': 'x'});
+      }
+    });
+  });
+
   group('every answer teaches', () {
     test('a file of data is read from a file, not written out', () {
       final dart =
