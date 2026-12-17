@@ -9,11 +9,18 @@ import 'catalog.dart';
 /// Checks [args] against [tool]'s parameters, fills in the front-end
 /// defaults and runs the engine. Returns the engine's answer:
 /// `{"ok": true, ...}` or `{"ok": false, "error": "..."}`.
-Map<String, Object?> callTool(Tool tool, Map<String, Object?> args) {
+///
+/// The engine's `dart` field, the program that gives the same result, is
+/// left out unless [withDart]: the command prints it for `--dart`.
+Map<String, Object?> callTool(Tool tool, Map<String, Object?> args,
+    {bool withDart = false}) {
   final problem = checkArguments(tool, args);
   if (problem != null) return {'ok': false, 'error': problem};
   final full = {...tool.defaults, ...args};
-  return jsonDecode(runJson(tool.op, jsonEncode(full))) as Map<String, Object?>;
+  final r =
+      jsonDecode(runJson(tool.op, jsonEncode(full))) as Map<String, Object?>;
+  if (!withDart) r.remove('dart');
+  return r;
 }
 
 /// A message describing what is wrong with [args], or null if they fit.

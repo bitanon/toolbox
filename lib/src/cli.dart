@@ -124,7 +124,15 @@ Future<int> runCli(Host host) async {
     }
   }
 
-  final result = callTool(tool, values);
+  final result = callTool(tool, values, withDart: parsed.dart);
+  if (parsed.dart && !parsed.json) {
+    if (result['ok'] != true) {
+      host.writeErr('bitanon: ${result['error']}\n');
+      return 1;
+    }
+    host.writeOut('${result['dart']}\n');
+    return 0;
+  }
   if (parsed.json) {
     host.writeOut('${jsonEncode(result)}\n');
     return result['ok'] == true && result['match'] != false ? 0 : 1;
@@ -162,6 +170,7 @@ class _Parsed {
   final values = <String, Object?>{};
   String? file;
   bool json = false;
+  bool dart = false;
   bool help = false;
 }
 
@@ -209,6 +218,9 @@ _Parsed _parse(Tool tool, List<String> args) {
         continue;
       case 'json':
         out.json = true;
+        continue;
+      case 'dart':
+        out.dart = true;
         continue;
       case 'file':
         if (tool.data == null) {
@@ -298,9 +310,10 @@ String render(
         });
       }
     case 'hmac':
-    case 'blake2mac':
+    case 'mac':
     case 'convert':
     case 'punycode':
+    case 'transcode':
     case 'random':
       b.writeln(r['value']);
     case 'argon2Hash':
@@ -311,18 +324,28 @@ String render(
       b.writeln(r['match'] == true ? 'match' : 'no match');
     case 'scrypt':
     case 'pbkdf2':
+    case 'hkdf':
       b.writeln(r['hex']);
+    case 'aeadEncrypt':
+      lines({
+        'sealed': r['sealed'],
+        'ciphertext': r['ciphertext'],
+        'tag': r['tag'],
+        'nonce': r['nonce'],
+      });
     case 'aeadDecrypt':
       b.writeln(r['text'] ?? r['hex']);
-    case 'aes':
+    case 'blockCipher':
+    case 'streamCipher':
       final decrypt = args['direction'] == 'decrypt';
+      final iv = r['iv'] ?? r['nonce'];
       if (decrypt) {
         final text = args['outputFormat'] == null ? r['text'] : null;
         b.writeln(text ?? r['value']);
-      } else if (r['iv'] == null) {
+      } else if (iv == null) {
         b.writeln(r['value']);
       } else {
-        lines({'value': r['value'], 'iv': r['iv']});
+        lines({'value': r['value'], r['iv'] != null ? 'iv' : 'nonce': iv});
       }
     case 'uuid':
       for (final v in r['values'] as List) {
@@ -334,6 +357,54 @@ String render(
       for (final c in (r['codes'] as List).cast<Map<String, Object?>>()) {
         b.writeln('${c['counter']} ${c['code']}');
       }
+    case 'unicode':
+      lines({
+        'code points': r['codePoints'],
+        'UTF-8 bytes': r['utf8Bytes'],
+        'UTF-16 units': r['utf16Units'],
+        'UTF-32 bytes': r['utf32Bytes'],
+      });
+      for (final c in (r['characters'] as List).cast<Map<String, Object?>>()) {
+        b.writeln('${c['codePoint']}  ${c['char']}  UTF-8 ${c['utf8']}  '
+            'UTF-16 ${c['utf16']}');
+      }
+    case 'bech32':
+    case 'segwit':
+      if (r['value'] != null) {
+        b.writeln(r['value']);
+      } else {
+        lines(r);
+      }
+    case 'multibase':
+      final results = r['results'];
+      if (results is List) {
+        final rows = results.cast<Map<String, Object?>>();
+        if (rows.length == 1) {
+          b.writeln(rows.single['value']);
+        } else {
+          lines({for (final x in rows) x['base'] as String: x['value']});
+        }
+      } else {
+        lines({'base': r['base'], 'value': r['value'], 'text': r['text']});
+      }
+    case 'crypt':
+      final params = r.remove('params') as Map? ?? const {};
+      lines({
+        'id': r['id'],
+        'version': r['version'],
+        for (final e in params.entries) '${e.key}': e.value,
+        'salt': r['salt'],
+        'hash': r['hash'],
+      });
+    case 'mlkem':
+      lines({
+        'name': r['name'],
+        'encapsulationKey': '${r['encapsulationKeySize']} bytes',
+        'ciphertext': '${r['ciphertextSize']} bytes',
+        'bobSecret': r['bobSecret'],
+        'aliceSecret': r['aliceSecret'],
+        'match': r['match'],
+      });
     default:
       lines(r);
   }
@@ -362,7 +433,9 @@ String overview() {
     ..writeln()
     ..writeln('Data comes from the argument, --file <path>, or standard '
         'input.')
-    ..writeln('Add --json to any tool for machine-readable output.')
+    ..writeln('Add --json to any tool for machine-readable output, or --dart '
+        'to see')
+    ..writeln('the Dart code that gives the same result with the library.')
     ..writeln()
     ..writeln('Docs: https://bitanon.dev/toolbox/cli/');
   return b.toString();
@@ -372,6 +445,8 @@ String overview() {
 String toolHelp(Tool tool) {
   final b = StringBuffer()
     ..writeln(tool.description)
+    ..writeln()
+    ..writeln('Runs on ${tool.library}: ${tool.learnMore}')
     ..writeln();
   final data = tool.data == null ? null : tool.param(tool.data!);
   b.writeln(data == null
@@ -414,6 +489,7 @@ String toolHelp(Tool tool) {
   }
   rows
     ..add(['--json', 'Print the full result as JSON.'])
+    ..add(['--dart', 'Print the Dart code that gives the same result.'])
     ..add(['-h, --help', 'Show this help.']);
   final width = rows.fold<int>(0, (w, r) => r[0].length > w ? r[0].length : w);
   for (final r in rows) {

@@ -28,7 +28,10 @@ const _instructions = 'Bitanon Toolbox: hashing, HMAC, encodings, password '
     'one-time passwords, computed locally by libraries tested against the '
     'official test vectors of each specification. Prefer these tools over '
     'computing such values yourself. Binary data is passed as text in a '
-    'format such as hex or base64; set the matching *Format parameter.';
+    'format such as hex or base64; set the matching *Format parameter. '
+    'The tools run on the Dart libraries convertlib, hashlib and '
+    'cipherlib; `bitanon <tool> ... --dart` prints the Dart code for a '
+    'result.';
 
 /// Serves MCP on [host]'s standard input and output until input ends.
 Future<void> serveMcp(Host host) async {

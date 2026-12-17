@@ -20,25 +20,25 @@ that wraps the libraries behind plain JSON. The site compiles it to
 JavaScript, and the `bitanon` command and MCP server below run the same
 engine.
 
-| Operation | What it does | Library |
-| --- | --- | --- |
-| `hash` | SHA-2, SHA-3, SHAKE (any length), Keccak, BLAKE2, RIPEMD, SM3, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash | hashlib |
-| `hmac`, `blake2mac` | HMAC with any of the cryptographic hashes above, keyed BLAKE2 | hashlib |
-| `convert` | Text, hex, binary, octal, decimal, Base32 (4 alphabets), Base36, Base45, Base58 (3), Base62, Base64 (URL-safe, unpadded), Base85, Z85, percent (URL) encoding | convertlib |
-| `punycode` | Punycode labels and internationalized domain names | convertlib |
-| `argon2Hash`, `argon2Verify` | Argon2id, Argon2i, Argon2d | hashlib |
-| `bcryptHash`, `bcryptVerify` | bcrypt | hashlib |
-| `scrypt`, `pbkdf2` | Key derivation | hashlib |
-| `aeadEncrypt`, `aeadDecrypt` | AES-GCM, ChaCha20-Poly1305, XChaCha20-Poly1305 | cipherlib |
-| `aes` | AES in ECB, CBC, CTR, CFB, CFB8, OFB, CCM, PCBC, IGE and XTS modes, with PKCS#7, ANSI X9.23, ISO 7816-4, zero or no padding | cipherlib |
-| `mlkem` | ML-KEM-512/768/1024 key exchange | cipherlib |
-| `uuid`, `random`, `totp`, `hotp` | UUID v1/3/4/5/6/7, secure random bytes and strings, TOTP and HOTP codes | hashlib |
+It is also a tour of the three libraries. Every result carries `dart`, a
+short program on the library's public API that gives the same answer, so
+each tool shows how to do what it just did.
+
+| Library | Operations |
+| --- | --- |
+| [convertlib](https://bitanon.dev/convertlib/) | `convert` (51 formats: every Base-N, Base32, Base64 and Base85 variant, percent, quoted-printable, UTF-8/16/32, Latin-1, ASCII), `formats`, `transcode` (Punycode, IDNA, IMAP UTF-7), `unicode`, `bech32` (Bech32, Bech32m, Nostr keys), `segwit` (Bitcoin addresses), `multibase`, `bigint`, `crypt` |
+| [hashlib](https://bitanon.dev/hashlib/) | `hash` (SHA-2, SHA-3, SHAKE, Keccak, BLAKE2, BLAKE3, RIPEMD, SM3, Streebog, Whirlpool, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash, rapidhash), `hmac`, `mac` (keyed BLAKE2b, BLAKE2s, BLAKE3, Poly1305), `argon2Hash`, `argon2Verify`, `bcryptHash`, `bcryptVerify`, `scrypt`, `pbkdf2`, `hkdf`, `totp`, `hotp`, `random`, `uuid` (v1 to v8) |
+| [cipherlib](https://bitanon.dev/cipherlib/) | `aeadEncrypt`, `aeadDecrypt` (XChaCha20-Poly1305, ChaCha20-Poly1305, AES-GCM, AES-GCM-SIV, AES-CCM, XSalsa20-Poly1305), `blockCipher` (AES in ECB, CBC, CTR, CFB, CFB8, OFB, PCBC, IGE and XTS; Blowfish and Twofish in ECB, CBC and CTR; five paddings), `streamCipher` (ChaCha20, XChaCha20, Salsa20, XSalsa20, XOR), `mlkem` (ML-KEM-512/768/1024) |
+
+The code is laid out the same way: `lib/src/engine/<library>/`, one file
+per topic, each opening with what it teaches.
 
 ```dart
 import 'package:bitanon_toolbox/engine.dart';
 
 print(runJson('hash', '{"input": "abc", "algorithms": ["sha256"]}'));
-// {"ok":true,"bytes":3,"results":[{"id":"sha256","name":"SHA-256","value":"ba7816bf..."}]}
+// {"ok":true,"bytes":3,"results":[{"id":"sha256","name":"SHA-256",
+//   "kind":"secure","value":"ba7816bf..."}],"dart":"import 'package:hashlib..."}
 ```
 
 Errors come back as `{"ok": false, "error": "..."}` with a message meant for
@@ -77,11 +77,14 @@ bitanon hash --file archive.zip --algorithm sha256,blake2b256
 echo -n "hello" | bitanon convert --to base64
 bitanon aead-encrypt "secret" --key $(bitanon random --length 32)
 bitanon uuid --version 7 --count 3
+bitanon bech32 --direction decode npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg
+bitanon hash abc --dart                  # the Dart program behind the answer
 bitanon help                             # every tool; bitanon help <tool> for options
 ```
 
 Data comes from the argument, `--file`, or standard input (read byte for
-byte). `--json` prints the full result. Exit codes: 0 success, 1 failure or
+byte). `--json` prints the full result, and `--dart` the Dart program that
+gives it. Exit codes: 0 success, 1 failure or
 no match, 2 usage mistake.
 
 ## MCP server
@@ -113,6 +116,7 @@ node tool/check_js.mjs build/engine.js   # the same answers in JavaScript
 dart run bin/bitanon.dart hash abc       # the command, from source
 dart compile exe bin/bitanon.dart -o build/bitanon
 node tool/check_cli.mjs build/bitanon    # the binary, end to end
+dart run tool/check_snippets.dart <dir>/bin   # every `dart` program (see the file)
 ```
 
 `lib/src/catalog.dart` lists the tools once; the command's flags, its help

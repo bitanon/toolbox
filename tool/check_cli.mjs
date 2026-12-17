@@ -48,6 +48,10 @@ const checks = [
   // RFC 7914 section 12
   ['scrypt', () => run(['scrypt', 'password', '--salt', 'NaCl', '--n', '1024', '--r', '8', '--p', '16', '--length', '64']).out.trim(),
     'fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b3731622eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640'],
+  // NIP-19; Schneier's Blowfish vectors through the 0.1 name "aes"
+  ['bech32', () => run(['bech32', '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e']).out.trim(), 'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg'],
+  ['aes alias', () => run(['aes', '0000000000000000', '--cipher', 'blowfish', '--mode', 'ecb', '--key', '0000000000000000', '--input-format', 'hex', '--padding', 'none']).out.trim(), '4ef997456198dd78'],
+  ['--dart', () => run(['hash', 'abc', '--dart']).out.includes("import 'package:hashlib/hashlib.dart';"), true],
   ['version', () => /^bitanon \d+\.\d+\.\d+\n$/.test(run(['--version']).out), true],
   ['error exit code', () => run(['convert', 'zz', '--from', 'hex']).code, 1],
   ['usage exit code', () => run(['nope']).code, 2],
