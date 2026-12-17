@@ -10,6 +10,9 @@ on:
     - cron: '23 4 * * 1'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -32,3 +35,15 @@ jobs:
       # The `bitanon` command, end to end.
       - run: mkdir -p build && dart compile exe bin/bitanon.dart -o build/bitanon
       - run: node tool/check_cli.mjs build/bitanon
+
+  # Every result's `dart` program must compile against the published
+  # libraries, run, and print the engine's answer.
+  snippets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart run tool/check_snippets.dart build/snippets

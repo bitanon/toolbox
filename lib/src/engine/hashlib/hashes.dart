@@ -306,20 +306,7 @@ Map<String, Object?> hash(Args a) {
     var h = hashAlgorithms[id] ??
         (throw ToolError('Unknown hash algorithm "$id".'));
     if (bits != null) h = _sized(id, h, bits >>> 3) ?? h;
-    final Object? value;
-    try {
-      value = encodeFormat(h.algo.convert(input).bytes, format);
-    } on UnimplementedError {
-      // A hash with no JavaScript build yet.
-      results.add({
-        'id': id,
-        'name': h.name,
-        'kind': h.kind,
-        'value': null,
-        'note': 'Not available in the browser yet.',
-      });
-      continue;
-    }
+    final value = encodeFormat(h.algo.convert(input).bytes, format);
     if (shown < 6) {
       final expr = h.dart.startsWith('const') ? '(${h.dart})' : h.dart;
       s.add('print(${digestExpr('$expr.convert(input)', format)}); '

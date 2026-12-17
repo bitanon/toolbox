@@ -116,7 +116,7 @@ node tool/check_js.mjs build/engine.js   # the same answers in JavaScript
 dart run bin/bitanon.dart hash abc       # the command, from source
 dart compile exe bin/bitanon.dart -o build/bitanon
 node tool/check_cli.mjs build/bitanon    # the binary, end to end
-dart run tool/check_snippets.dart <dir>/bin   # every `dart` program (see the file)
+dart run tool/check_snippets.dart        # every `dart` program compiles, runs and agrees
 ```
 
 Layout: `lib/src/engine/` is the engine, one folder per library
