@@ -23,6 +23,7 @@ export 'src/engine/args.dart' show ToolError;
 export 'src/engine/cipherlib/aead.dart' show aeadAlgorithms;
 export 'src/engine/cipherlib/block.dart'
     show allBlockModes, blockModes, paddingNames;
+export 'src/engine/cipherlib/mlkem.dart' show mlkemModes, mlkemSizes;
 export 'src/engine/cipherlib/stream.dart' show streamCiphers;
 export 'src/engine/formats.dart' show byteFormats, formatAliases, formatIds;
 export 'src/engine/hashlib/hashes.dart'

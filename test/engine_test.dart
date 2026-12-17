@@ -12,6 +12,8 @@ import 'dart:convert';
 import 'package:bitanon_toolbox/engine.dart';
 import 'package:test/test.dart';
 
+import 'fixtures/mlkem_vectors.dart';
+
 Map<String, Object?> ok(String op, Map<String, Object?> args) {
   final r = jsonDecode(runJson(op, jsonEncode(args))) as Map<String, Object?>;
   expect(r['ok'], isTrue, reason: '${r['error']}');
@@ -394,8 +396,92 @@ void main() {
     test('sizes follow FIPS 203', () {
       final r = ok('mlkem', {'level': 768});
       expect((r['encapsulationKey'] as String).length ~/ 2, 1184);
+      expect((r['decapsulationKey'] as String).length ~/ 2, 2400);
       expect((r['ciphertext'] as String).length ~/ 2, 1088);
-      expect(r['decapsulationKeySize'], 2400);
+      expect((r['seed'] as String).length ~/ 2, 64);
+      expect(r['sizes'], {
+        'seed': 64,
+        'encapsulationKey': 1184,
+        'decapsulationKey': 2400,
+        'ciphertext': 1088,
+        'sharedSecret': 32,
+      });
+    });
+    // NIST ACVP-Server ML-KEM-keyGen-FIPS203 AFT, ML-KEM-768 tcId 26, at
+    // commit 15c0f3deeefbfa8cb6cd32a99e1ca3b738c66bf0. The keys are checked
+    // through their SHA-256.
+    test('keygen gives the ACVP key pair for d and z', () {
+      final r = ok('mlkem', {
+        'mode': 'keygen',
+        'level': 768,
+        'seed': 'E582B7D75E6C80B05AE392A1FC9F7153B12390FD99930368CC67A768BAEBC8A0'
+            '1CDACB8740C0B87C4A379575F187B367CBFA3B300BF591B109F79816E9CBE8F0',
+      });
+      String sha(Object? hex) => (ok('hash', {
+            'input': hex,
+            'inputFormat': 'hex',
+            'algorithms': ['sha256'],
+          })['results'] as List)
+              .first['value'] as String;
+      expect(sha(r['encapsulationKey']),
+          '4158f6afb5e516c99f1da07da8c651348422b17c1f4e9a08ad73fb1f91249b3e');
+      expect(sha(r['decapsulationKey']),
+          '7aab35839207f72b310abe36e2daa1cc7ff6f7fa8941e439967cd47d9b437079');
+    });
+    for (final v in mlkem512Decaps) {
+      test('decaps gives the ACVP secret, tcId ${v.tcId}', () {
+        final r = ok('mlkem', {
+          'mode': 'decaps',
+          'decapsulationKey': v.dk,
+          'ciphertext': v.c,
+        });
+        expect(r['level'], 512);
+        expect(r['sharedSecret'], v.k);
+      });
+    }
+    test('encaps and decaps apart agree with keygen', () {
+      final keys = ok('mlkem', {'mode': 'keygen', 'level': 1024});
+      final bob = ok('mlkem', {
+        'mode': 'encaps',
+        'encapsulationKey': keys['encapsulationKey'],
+      });
+      expect(bob['level'], 1024);
+      final bySeed = ok('mlkem', {
+        'mode': 'decaps',
+        'seed': keys['seed'],
+        'ciphertext': bob['ciphertext'],
+      });
+      final byKey = ok('mlkem', {
+        'mode': 'decaps',
+        'decapsulationKey': keys['decapsulationKey'],
+        'ciphertext': bob['ciphertext'],
+      });
+      expect(bySeed['sharedSecret'], bob['sharedSecret']);
+      expect(byKey['sharedSecret'], bob['sharedSecret']);
+    });
+    test('a changed ciphertext gives another secret, and the AEAD refuses', () {
+      final r = ok('mlkem', {'level': 512, 'tamper': true, 'message': 'hi'});
+      expect(r['match'], isFalse);
+      expect(r['tampered'], isTrue);
+      expect(r['aliceSecret'], isNot(r['bobSecret']));
+      expect((r['message'] as Map)['opened'], isNull);
+    });
+    test('the secret keys an AEAD', () {
+      final r = ok('mlkem', {'level': 768, 'message': 'héllo'});
+      expect((r['message'] as Map)['opened'], 'héllo');
+      expect((r['message'] as Map)['algorithm'], 'XChaCha20-Poly1305');
+    });
+    test('key sizes name the parameter set, or say what fits', () {
+      expect(
+          error('mlkem', {'mode': 'encaps', 'encapsulationKey': '00' * 10}),
+          'The encapsulation key is 10 bytes. It must be 800 (ML-KEM-512), '
+          '1184 (ML-KEM-768) or 1568 (ML-KEM-1024).');
+      expect(error('mlkem', {'mode': 'decaps', 'ciphertext': ''}),
+          'Enter the ciphertext.');
+      expect(
+          error('mlkem', {'mode': 'nope'}),
+          'Unknown mode "nope". Choose one of: exchange, keygen, encaps, '
+          'decaps.');
     });
   });
 

@@ -14,6 +14,7 @@ import '../../engine.dart'
         formatIds,
         hashAlgorithms,
         macHashIds,
+        mlkemModes,
         paddingNames,
         streamCiphers;
 
@@ -805,20 +806,42 @@ final List<Tool> tools = [
           choices: formats, defaultValue: 'hex'),
     ],
   ),
-  const Tool(
+  Tool(
     name: 'mlkem',
     library: 'cipherlib',
-    summary: 'Run an ML-KEM post-quantum key exchange',
+    summary: 'ML-KEM post-quantum key exchange, or one step of it',
     op: 'mlkem',
     title: 'ML-KEM',
-    description: 'Run an ML-KEM (FIPS 203) key exchange: generate a key '
-        'pair, encapsulate, decapsulate and compare the shared secrets.',
+    description: 'ML-KEM (FIPS 203) key encapsulation. `exchange` runs all '
+        'three steps and compares the shared secrets; with a message, the '
+        'secret then seals and opens it with XChaCha20-Poly1305, and '
+        '`tamper` flips one ciphertext bit to show implicit rejection. '
+        '`keygen`, `encaps` and `decaps` run one step on your own keys; the '
+        'key and ciphertext sizes name the parameter set.',
     idempotent: false,
     params: [
-      Param('level', 'integer', 'Security level: 512, 768 or 1024.',
+      const Param('mode', 'string', 'What to run.',
+          choices: mlkemModes, defaultValue: 'exchange'),
+      const Param('level', 'integer',
+          'Parameter set for exchange and keygen: 512, 768 or 1024.',
           defaultValue: 768),
-      Param('seed', 'string',
-          'Optional 64-byte seed in hex, for a repeatable key pair.'),
+      const Param(
+          'seed',
+          'string',
+          'The 64-byte seed (d and z) in hex: a repeatable key pair, or the '
+              'key to decapsulate with.'),
+      const Param('encapsulationKey', 'string',
+          'For encaps: the encapsulation key, in hex.'),
+      const Param('decapsulationKey', 'string',
+          'For decaps: the decapsulation key, in hex (or give the seed).'),
+      const Param(
+          'ciphertext', 'string', 'For decaps: the ciphertext, in hex.'),
+      const Param('message', 'string',
+          'For exchange: text to seal with the shared secret.'),
+      const Param('tamper', 'boolean',
+          'For exchange: flip one bit of the ciphertext on the way.'),
+      Param('outputFormat', 'string', _outputNote,
+          choices: formats, defaultValue: 'hex'),
     ],
   ),
 ];
