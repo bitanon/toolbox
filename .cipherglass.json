@@ -1,0 +1,5 @@
+{
+  "name": "Bitanon Toolbox",
+  "baseline": ".cipherglass-baseline.json",
+  "failOn": "medium"
+}
