@@ -1,4 +1,31 @@
-# Bitanon Toolbox
+<h1 align="center">
+  <img src="brand/icon.png" width="128" alt="The Bitanon Toolbox logo: three rounded squares and an amber dot"><br>
+  Bitanon Toolbox
+</h1>
+
+<p align="center">
+  <b>Hash, encode, encrypt and generate, on your own device.</b>
+</p>
+
+<p align="center">
+  In the browser &middot; On the command line &middot; From an AI agent, over MCP
+</p>
+
+<p align="center">
+  <a href="https://github.com/bitanon/toolbox/releases/latest"><img src="https://img.shields.io/github/v/release/bitanon/toolbox?label=release&amp;color=f59e0b" alt="Latest release"></a>
+  <a href="https://github.com/bitanon/toolbox/actions/workflows/test.yml"><img src="https://github.com/bitanon/toolbox/actions/workflows/test.yml/badge.svg?branch=main" alt="Test"></a>
+  <a href="pubspec.yaml"><img src="https://img.shields.io/badge/built_with-Dart-0175C2?logo=dart&amp;logoColor=white" alt="Built with Dart"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-2c6e49" alt="License: BSD-3-Clause"></a>
+</p>
+
+<p align="center">
+  <b>
+    <a href="https://bitanon.dev/toolbox/">Open the Toolbox</a> &nbsp;|&nbsp;
+    <a href="#command-line">Command line</a> &nbsp;|&nbsp;
+    <a href="#mcp-server">MCP server</a> &nbsp;|&nbsp;
+    <a href="#development">Development</a>
+  </b>
+</p>
 
 Hash, encode, encrypt and generate in your browser at
 **[bitanon.dev/toolbox](https://bitanon.dev/toolbox/)**, on the command line
