@@ -1,0 +1,28 @@
+# Lists the cryptography in this repository and fails on a new use that a
+# quantum computer could break, or that is weak today. The old ciphers and
+# hashes that the tools offer on purpose are in .cipherglass-baseline.json.
+# After adding one more, run:
+#   cipherglass scan . --write-baseline .cipherglass-baseline.json
+name: Cryptography
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cipherglass:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bitanon/cipherglass@v0.3.0
+        with:
+          reports: cipherglass.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cryptography-report
+          path: cipherglass.html

@@ -1,0 +1,71 @@
+{
+  "tool": "cipherglass",
+  "accepted": [
+    {
+      "id": "3d56fc4a151a26c1",
+      "algorithm": "Twofish-ECB",
+      "use": "encryption",
+      "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "afe3a84fb466335d",
+      "algorithm": "AES-ECB",
+      "use": "encryption",
+      "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "b29ca13b4449d972",
+      "algorithm": "Blowfish-ECB",
+      "use": "encryption",
+      "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "da575d2ecc75fd4d",
+      "algorithm": "Blowfish-CTR",
+      "use": "encryption",
+      "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "e7ceaa0e417749b0",
+      "algorithm": "Blowfish-CBC",
+      "use": "encryption",
+      "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "2c56aadbb2b99d51",
+      "algorithm": "MD2",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/hashes.dart"
+    },
+    {
+      "id": "3bf8afb9fca338a9",
+      "algorithm": "MD4",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/hashes.dart"
+    },
+    {
+      "id": "bc2bfc744c1daa31",
+      "algorithm": "SHA-1",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/hashes.dart"
+    },
+    {
+      "id": "cfe34df68159e562",
+      "algorithm": "MD5",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/hashes.dart"
+    },
+    {
+      "id": "d449ae65c5a55148",
+      "algorithm": "RIPEMD-128",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/hashes.dart"
+    },
+    {
+      "id": "c4557da32857fbe8",
+      "algorithm": "SHA-1",
+      "use": "hashing",
+      "file": "lib/src/engine/hashlib/otp.dart"
+    }
+  ]
+}
