@@ -47,3 +47,16 @@ jobs:
           sdk: stable
       - run: dart pub upgrade
       - run: dart run tool/check_snippets.dart build/snippets
+
+  # Weekly: a new library version that pubspec.yaml does not allow, such as
+  # the next 0.x minor of cipherlib. Pull requests don't wait on it.
+  latest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: dart run tool/check_latest.dart
