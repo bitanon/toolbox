@@ -16,6 +16,10 @@
 // - AES-GCM-SIV (RFC 8452): a repeated nonce only reveals whether two
 //   messages were the same.
 // - AES-CCM (RFC 3610): AES in counter mode with a CBC-MAC.
+// - AES-SIV (RFC 5297): like GCM-SIV, a repeated nonce only reveals equal
+//   messages. Its key is two AES keys, and the tag comes first.
+// - AES-EAX: counter mode with a CMAC tag and a 16-byte nonce.
+// - AES-OCB (RFC 7253): one pass over the message, a 15-byte nonce.
 // - XSalsa20-Poly1305: NaCl's secretbox, tag first, no AAD.
 //
 // `seal` in cipherlib puts the nonce in front of what `encrypt` returns;
@@ -32,11 +36,18 @@ import '../formats.dart';
 import '../snippet.dart';
 
 /// One AEAD the Toolbox offers.
+///
+/// `nonce` is the size of a nonce it picks, and `minTag` the smallest
+/// `tagSize` it takes, or null when the tag is always 16 bytes. `dart` is
+/// the call that makes it, from `key`, or from `aes`, an `AES(key)`.
 typedef AeadAlgorithm = ({
   String name,
   List<int> keySizes,
   bool aad,
   bool tagFirst,
+  int nonce,
+  bool anyNonce,
+  int? minTag,
   String dart,
   (AEAD, void Function()) Function(
       List<int> key, int nonceSize, int tagSize) make,
@@ -49,6 +60,9 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [32],
     aad: true,
     tagFirst: false,
+    nonce: 24,
+    anyNonce: false,
+    minTag: null,
     dart: 'XChaCha20Poly1305(key)',
     make: (k, _, __) {
       final c = XChaCha20Poly1305(k);
@@ -60,6 +74,9 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [32],
     aad: true,
     tagFirst: false,
+    nonce: 12,
+    anyNonce: false,
+    minTag: null,
     dart: 'ChaCha20Poly1305(key)',
     make: (k, _, __) {
       final c = ChaCha20Poly1305(k);
@@ -71,6 +88,9 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [16, 24, 32],
     aad: true,
     tagFirst: false,
+    nonce: 12,
+    anyNonce: true,
+    minTag: 4,
     dart: 'aes.gcm()',
     make: (k, n, t) {
       final aes = AES(k);
@@ -82,6 +102,9 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [16, 32],
     aad: true,
     tagFirst: false,
+    nonce: 12,
+    anyNonce: false,
+    minTag: null,
     dart: 'aes.gcmSiv()',
     make: (k, _, __) {
       final aes = AES(k);
@@ -93,10 +116,55 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [16, 24, 32],
     aad: true,
     tagFirst: false,
+    nonce: 12,
+    anyNonce: true,
+    minTag: 4,
     dart: 'aes.ccm()',
     make: (k, n, t) {
       final aes = AES(k);
       return (aes.ccm(nonceSize: n, tagSize: t), aes.dispose);
+    },
+  ),
+  'aes-siv': (
+    name: 'AES-SIV',
+    keySizes: const [32, 48, 64],
+    aad: true,
+    tagFirst: true,
+    nonce: 16,
+    anyNonce: true,
+    minTag: null,
+    dart: 'AES.siv(key)',
+    make: (k, n, _) {
+      final siv = AES.siv(k, nonceSize: n);
+      return (siv, siv.dispose);
+    },
+  ),
+  'aes-eax': (
+    name: 'AES-EAX',
+    keySizes: const [16, 24, 32],
+    aad: true,
+    tagFirst: false,
+    nonce: 16,
+    anyNonce: true,
+    minTag: 4,
+    dart: 'aes.eax()',
+    make: (k, n, t) {
+      final aes = AES(k);
+      return (aes.eax(nonceSize: n, tagSize: t), aes.dispose);
+    },
+  ),
+  'aes-ocb': (
+    name: 'AES-OCB',
+    keySizes: const [16, 24, 32],
+    aad: true,
+    tagFirst: false,
+    nonce: 15,
+    anyNonce: true,
+    minTag: 8,
+    dart: 'aes.ocb()',
+    make: (k, n, t) {
+      final aes = AES(k);
+      return (aes.ocb(nonceSize: n, tagSize: t), aes.dispose);
     },
   ),
   'xsalsa20-poly1305': (
@@ -104,6 +172,9 @@ final Map<String, AeadAlgorithm> aeadAlgorithms = {
     keySizes: const [32],
     aad: false,
     tagFirst: true,
+    nonce: 24,
+    anyNonce: false,
+    minTag: null,
     dart: 'XSalsa20Poly1305(key)',
     make: (k, _, __) {
       final c = XSalsa20Poly1305(k);
@@ -117,9 +188,9 @@ const authFailed = 'Authentication failed: the key, nonce, associated data, '
 
 /// `aeadEncrypt`: encrypts and tags a message.
 Map<String, Object?> aeadEncrypt(Args a) {
-  final (id, alg) = _algorithm(a);
+  final alg = _algorithm(a);
   final key = _key(a, alg);
-  final (nonceSize, tagSize) = _sizes(a, id);
+  final (nonceSize, tagSize) = _sizes(a, alg);
   final (aead, dispose) = alg.make(key, nonceSize, tagSize);
   try {
     final s = _start(a, alg);
@@ -185,9 +256,9 @@ Map<String, Object?> aeadEncrypt(Args a) {
 /// `aeadDecrypt`: checks the tag, then decrypts. Takes the parts
 /// (`ciphertext`, `tag`, `nonce`) or the `sealed` box of [aeadEncrypt].
 Map<String, Object?> aeadDecrypt(Args a) {
-  final (id, alg) = _algorithm(a);
+  final alg = _algorithm(a);
   final key = _key(a, alg);
-  final (nonceSize, tagSize) = _sizes(a, id);
+  final (nonceSize, tagSize) = _sizes(a, alg);
   final (aead, dispose) = alg.make(key, nonceSize, tagSize);
   try {
     final s = _start(a, alg);
@@ -239,14 +310,17 @@ Map<String, Object?> aeadDecrypt(Args a) {
   }
 }
 
-/// The nonce and tag sizes: AES-GCM and AES-CCM take the nonce's length
-/// and a `tagSize`; the others have fixed sizes.
-(int, int) _sizes(Args a, String id) {
-  if (id != 'aes-gcm' && id != 'aes-ccm') return (12, 16);
-  final tag = a.integer('tagSize', 16, min: 4, max: 16);
-  final nonce = a.has('nonce')
-      ? a.bytes('nonce', 'nonceFormat', fallback: 'hex').length
-      : 12;
+/// The nonce and tag sizes. Where the AEAD takes any nonce, the size is the
+/// given nonce's, or `nonceSize` for a random one or a sealed box, which
+/// does not say how long its nonce is.
+(int, int) _sizes(Args a, AeadAlgorithm alg) {
+  final min = alg.minTag;
+  final tag = min == null ? 16 : a.integer('tagSize', 16, min: min, max: 16);
+  final nonce = !alg.anyNonce
+      ? alg.nonce
+      : a.has('nonce')
+          ? a.bytes('nonce', 'nonceFormat', fallback: 'hex').length
+          : a.integer('nonceSize', alg.nonce, min: 12, max: 32);
   return (nonce, tag);
 }
 
@@ -258,28 +332,25 @@ Uint8List _check(Uint8List Function() f) {
   }
 }
 
-(String, AeadAlgorithm) _algorithm(Args a) {
+AeadAlgorithm _algorithm(Args a) {
   final id = a.choice('algorithm', 'aes-gcm');
-  final alg = aeadAlgorithms[id] ??
+  return aeadAlgorithms[id] ??
       (throw ToolError('Unknown algorithm "$id". Choose one of: '
           '${aeadAlgorithms.keys.join(', ')}.'));
-  return (id, alg);
 }
 
 Snippet _start(Args a, AeadAlgorithm alg) {
   final s = Snippet()..use('cipherlib');
   s.add('final key = fromHex(${lit(toHex(_key(a, alg)))});');
-  final aes = alg.dart.startsWith('aes.');
-  if (aes) s.add('final aes = AES(key);');
-  var make = alg.dart;
-  final (nonce, tag) = _sizes(a, _algorithm(a).$1);
-  if (make == 'aes.gcm()' || make == 'aes.ccm()') {
-    final args = [
-      if (nonce != 12) 'nonceSize: $nonce',
-      if (tag != 16) 'tagSize: $tag',
-    ];
-    make = make.replaceFirst('()', '(${args.join(', ')})');
-  }
+  if (alg.dart.startsWith('aes.')) s.add('final aes = AES(key);');
+  final (nonce, tag) = _sizes(a, alg);
+  final open = alg.dart.indexOf('(') + 1;
+  final args = [
+    if (!alg.dart.endsWith('()')) alg.dart.substring(open, alg.dart.length - 1),
+    if (nonce != alg.nonce) 'nonceSize: $nonce',
+    if (tag != 16) 'tagSize: $tag',
+  ];
+  final make = '${alg.dart.substring(0, open)}${args.join(', ')})';
   s.add('final aead = $make;');
   return s;
 }

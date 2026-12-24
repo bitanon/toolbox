@@ -27,7 +27,8 @@ final class Snippet {
 
   /// The program. The codec functions come from the package the program
   /// depends on: cipherlib and hashlib re-export convertlib in their
-  /// `codecs.dart`, so a program on them needs no second dependency.
+  /// `codecs.dart`, and cipherlib re-exports hashlib, so a program needs no
+  /// second dependency.
   @override
   String toString() {
     final cipher = _uses.any((u) => u.startsWith('cipherlib'));
@@ -50,7 +51,7 @@ final class Snippet {
               ? 'package:convertlib/convertlib.dart'
               : 'package:$top/codecs.dart');
         case 'hashlib':
-          imports.add('package:hashlib/hashlib.dart');
+          imports.add('package:${top ?? 'hashlib'}/hashlib.dart');
         case 'cipherlib':
           imports.add('package:cipherlib/cipherlib.dart');
         case 'hashlib/random':

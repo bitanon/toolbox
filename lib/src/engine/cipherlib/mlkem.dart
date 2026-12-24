@@ -1,14 +1,15 @@
 // Copyright (c) 2026, Sudipto Chandra
 // All rights reserved. Check LICENSE file for details.
 
-// cipherlib: ML-KEM (FIPS 203), post-quantum key agreement.
+// cipherlib: ML-KEM (FIPS 203), post-quantum key agreement, and its hybrids
+// with an elliptic curve.
 //
 // A key encapsulation mechanism lets two parties agree on a secret over an
 // open channel:
 //
 // 1. Alice makes a key pair and publishes the encapsulation key. The key
-//    pair comes from a 64-byte seed (d and z of FIPS 203), the compact way
-//    to store it.
+//    pair comes from a seed, the compact way to store it: 64 bytes (d and z
+//    of FIPS 203), or 32 for a hybrid.
 // 2. Bob runs `encaps` on it: he gets a 32-byte shared secret and a
 //    ciphertext, which he sends to Alice.
 // 3. Alice runs `decaps` with her decapsulation key on the ciphertext and
@@ -19,35 +20,47 @@
 // unrelated secret instead (implicit rejection), so the AEAD that uses it
 // fails. ML-KEM rests on lattice problems that quantum computers are not
 // known to solve, unlike RSA and elliptic-curve Diffie-Hellman.
+//
+// A hybrid runs ML-KEM and a curve side by side and mixes both secrets, so
+// it stays safe while either holds: X-Wing is ML-KEM-768 with X25519, and
+// MLKEM1024-P384 is ML-KEM-1024 with ECDH on P-384.
 
 import 'dart:typed_data';
 
 import 'package:cipherlib/cipherlib.dart';
 import 'package:convertlib/convertlib.dart';
-import 'package:hashlib/random.dart';
 
 import '../args.dart';
 import '../formats.dart';
 import '../snippet.dart';
+import 'keys.dart';
 
-/// The ML-KEM parameter sets: level -> (encapsulation key, decapsulation
-/// key, ciphertext) sizes in bytes, FIPS 203 table 3.
-const mlkemSizes = {
-  512: (ek: 800, dk: 1632, ct: 768),
-  768: (ek: 1184, dk: 2400, ct: 1088),
-  1024: (ek: 1568, dk: 3168, ct: 1568),
+/// One KEM the Toolbox offers. `level` is the number of an ML-KEM
+/// parameter set, null for a hybrid; `dart` declares it in a program.
+typedef KemScheme = ({KEMBase kem, int? level, String dart});
+
+/// Every KEM, by id. Order is display order.
+final Map<String, KemScheme> kemSchemes = {
+  for (final (level, kem) in [
+    (512, MLKEM.kem512()),
+    (768, MLKEM.kem768()),
+    (1024, MLKEM.kem1024()),
+  ])
+    'ml-kem-$level': (
+      kem: kem,
+      level: level,
+      dart: 'final kem = MLKEM.kem$level()'
+    ),
+  'x-wing': (kem: const XWing(), level: null, dart: 'const kem = XWing()'),
+  'mlkem1024-p384': (
+    kem: const MLKEM1024P384(),
+    level: null,
+    dart: 'const kem = MLKEM1024P384()'
+  ),
 };
 
 /// The ways to run `mlkem`.
 const mlkemModes = ['exchange', 'keygen', 'encaps', 'decaps'];
-
-const _seedSize = 64;
-
-MLKEM _kem(int level) => switch (level) {
-      512 => MLKEM.kem512(),
-      768 => MLKEM.kem768(),
-      _ => MLKEM.kem1024(),
-    };
 
 /// `mlkem`: one full exchange step by step (`exchange`, the default), or
 /// one step on its own: `keygen`, `encaps` or `decaps`.
@@ -68,116 +81,87 @@ Map<String, Object?> mlkem(Args a) {
       '${mlkemModes.join(', ')}.');
 }
 
-int _level(Args a) {
+/// The KEM named at `algorithm`, or by `level`, the number of an ML-KEM
+/// parameter set.
+KemScheme _scheme(Args a) {
+  if (a.has('algorithm')) {
+    final id = a.choice('algorithm', '');
+    return kemSchemes[id] ??
+        (throw ToolError('Unknown algorithm "$id". Choose one of: '
+            '${kemSchemes.keys.join(', ')}.'));
+  }
   final level = a.integer('level', 768, min: 512, max: 1024);
-  if (!mlkemSizes.containsKey(level)) {
-    throw const ToolError('Pick ML-KEM-512, ML-KEM-768 or ML-KEM-1024.');
-  }
-  return level;
+  return kemSchemes['ml-kem-$level'] ??
+      (throw const ToolError('Pick ML-KEM-512, ML-KEM-768 or ML-KEM-1024.'));
 }
 
-/// The seed at `seed`, checked, or null when none is given.
-Uint8List? _seed(Args a) {
-  if (!a.has('seed')) return null;
-  final seed = a.bytes('seed', 'seedFormat', fallback: 'hex');
-  if (seed.length != _seedSize) {
-    throw ToolError('The seed must be 64 bytes (128 hex digits): d and z of '
-        'FIPS 203. This one is ${seed.length} bytes.');
-  }
-  return seed;
-}
-
-/// Bytes at [key], whose length names the parameter set: returns them with
-/// the level they fit.
-(Uint8List, int) _sized(Args a, String key, String what,
-    int Function(({int ek, int dk, int ct}) s) size) {
+/// Bytes at [key], whose length names the KEM: returns them with the one
+/// they fit.
+(Uint8List, KemScheme) _sized(
+    Args a, String key, String what, int Function(KEMBase kem) size) {
   if (!a.has(key)) throw ToolError('Enter the $what.');
   final bytes = a.bytes(key, '${key}Format', fallback: 'hex');
-  for (final e in mlkemSizes.entries) {
-    if (size(e.value) == bytes.length) return (bytes, e.key);
+  for (final s in kemSchemes.values) {
+    if (size(s.kem) == bytes.length) return (bytes, s);
   }
   final sizes = [
-    for (final e in mlkemSizes.entries) '${size(e.value)} (ML-KEM-${e.key})'
+    for (final s in kemSchemes.values) '${size(s.kem)} (${s.kem.name})'
   ];
-  final last = sizes.removeLast();
   throw ToolError('The $what is ${bytes.length} bytes. It must be '
-      '${sizes.join(', ')} or $last.');
+      '${orList(sizes)}.');
 }
 
-/// Dart for the bytes the user gave at [key]: written out when short, read
-/// from [file] (hex text) when it would drown the program.
-String _bytesExpr(Snippet s, Args a, String key, String file) {
-  final text = a.str(key);
-  final format = a.format('${key}Format', 'hex');
-  if (text.length <= longData) return bytesExpr(s, text, format);
-  s.use('dart:io');
-  final read = "File('$file').readAsStringSync().trim()";
-  return format == 'hex' || format == 'hexUpper'
-      ? 'fromHex($read)'
-      : 'Codecs.$format.decode($read)';
-}
-
-Map<String, Object?> _sizes(int level) {
-  final z = mlkemSizes[level]!;
-  return {
-    'seed': _seedSize,
-    'encapsulationKey': z.ek,
-    'decapsulationKey': z.dk,
-    'ciphertext': z.ct,
-    'sharedSecret': 32,
-  };
-}
+/// What every answer says about the KEM: its name, the ML-KEM level when it
+/// has one, and the sizes.
+Map<String, Object?> _about(KemScheme s) => {
+      'name': s.kem.name,
+      if (s.level != null) 'level': s.level,
+      'sizes': {
+        'seed': s.kem.seedSize,
+        'encapsulationKey': s.kem.encapsulationKeySize,
+        'decapsulationKey': s.kem.decapsulationKeySize,
+        'ciphertext': s.kem.cipherTextSize,
+        'sharedSecret': s.kem.sharedSecretSize,
+      },
+    };
 
 /// `keygen`: a key pair from a seed, random when none is given.
 Map<String, Object?> _keygen(Args a, String out) {
-  final level = _level(a);
-  final given = _seed(a);
-  final seed = given ?? randomBytes(_seedSize);
-  final keys = _kem(level).keygen(seed: seed);
+  final scheme = _scheme(a);
+  final kem = scheme.kem;
+  final given = seedBytes(a, kem.name, kem.seedSize);
+  final seed = seedOrRandom(given, kem.seedSize);
+  final keys = kem.keygen(seed: seed);
   final s = Snippet()..use('cipherlib');
-  s.add('final kem = MLKEM.kem$level();');
-  _seedLines(s, given);
+  s.add('${scheme.dart};');
+  seedLine(s, given, kem.seedSize);
   s.add('final keys = kem.keygen(seed: seed);');
   s.add('print(${formatExpr('keys.encapsulationKey', out)}); // share this');
   s.add('print(${formatExpr('keys.decapsulationKey', out)}); // keep this');
   return {
-    'name': 'ML-KEM-$level',
-    'level': level,
+    ..._about(scheme),
     'seed': encodeFormat(seed, out),
     'encapsulationKey': encodeFormat(keys.encapsulationKey, out),
     'decapsulationKey': encodeFormat(keys.decapsulationKey, out),
-    'sizes': _sizes(level),
     'dart': '$s',
   };
 }
 
-void _seedLines(Snippet s, Uint8List? given) {
-  if (given == null) {
-    s.use('cipherlib/random');
-    s.note('d and z of FIPS 203: store these 64 bytes, not the key pair');
-    s.add('final seed = randomBytes(64);');
-  } else {
-    s.add('final seed = fromHex(${lit(toHex(given))});');
-  }
-}
-
 /// `encaps`: Bob's step, from Alice's encapsulation key.
 Map<String, Object?> _encaps(Args a, String out) {
-  final (ek, level) =
-      _sized(a, 'encapsulationKey', 'encapsulation key', (z) => z.ek);
-  final bob = _kem(level).encaps(ek);
+  final (ek, scheme) = _sized(a, 'encapsulationKey', 'encapsulation key',
+      (k) => k.encapsulationKeySize);
+  final bob = scheme.kem.encaps(ek);
   final s = Snippet()..use('cipherlib');
-  s.add('final kem = MLKEM.kem$level();');
-  s.add('final ek = ${_bytesExpr(s, a, 'encapsulationKey', 'ek.hex')};');
+  s.add('${scheme.dart};');
+  s.add('final ek = ${keyExpr(s, a, 'encapsulationKey', 'ek.hex')};');
   s.add('final bob = kem.encaps(ek);');
   s.add('print(${formatExpr('bob.cipherText', out)}); // send to Alice');
   s.add('print(${digestExpr('bob.sharedSecret', out)}); // the secret');
   return {
-    'name': 'ML-KEM-$level',
-    'level': level,
+    ..._about(scheme),
     'ciphertext': encodeFormat(bob.cipherText, out),
     'sharedSecret': encodeFormat(bob.sharedSecret.bytes, out),
-    'sizes': _sizes(level),
     'dart': '$s',
   };
 }
@@ -185,37 +169,38 @@ Map<String, Object?> _encaps(Args a, String out) {
 /// `decaps`: Alice's step, from her decapsulation key (or the seed it
 /// comes from) and Bob's ciphertext.
 Map<String, Object?> _decaps(Args a, String out) {
-  final (ct, level) = _sized(a, 'ciphertext', 'ciphertext', (z) => z.ct);
-  final kem = _kem(level);
-  final seed = _seed(a);
+  final (ct, scheme) =
+      _sized(a, 'ciphertext', 'ciphertext', (k) => k.cipherTextSize);
+  final kem = scheme.kem;
+  final seed = seedBytes(a, kem.name, kem.seedSize);
   final s = Snippet()..use('cipherlib');
-  s.add('final kem = MLKEM.kem$level();');
+  s.add('${scheme.dart};');
   final Uint8List dk;
   if (seed != null) {
     dk = kem.keygen(seed: seed).decapsulationKey;
     s.add('final dk = kem.keygen(seed: fromHex(${lit(toHex(seed))}))'
         '.decapsulationKey;');
   } else {
-    final (key, keyLevel) =
-        _sized(a, 'decapsulationKey', 'decapsulation key', (z) => z.dk);
-    if (keyLevel != level) {
-      throw ToolError('The decapsulation key is for ML-KEM-$keyLevel, but '
-          'the ciphertext is for ML-KEM-$level.');
+    final (key, owner) = _sized(a, 'decapsulationKey', 'decapsulation key',
+        (k) => k.decapsulationKeySize);
+    // The two hybrids have keys of one size: their ciphertexts tell them
+    // apart.
+    if (key.length != kem.decapsulationKeySize) {
+      throw ToolError('The decapsulation key is for ${owner.kem.name}, but '
+          'the ciphertext is for ${kem.name}.');
     }
     dk = key;
-    s.add('final dk = ${_bytesExpr(s, a, 'decapsulationKey', 'dk.hex')};');
+    s.add('final dk = ${keyExpr(s, a, 'decapsulationKey', 'dk.hex')};');
   }
   final secret = kem.decaps(dk, ct);
-  s.add('final ct = ${_bytesExpr(s, a, 'ciphertext', 'ct.hex')};');
+  s.add('final ct = ${keyExpr(s, a, 'ciphertext', 'ct.hex')};');
   s.note('A ciphertext for another key gives an unrelated secret, '
       'never an error');
   s.add('final secret = kem.decaps(dk, ct);');
   s.add('print(${digestExpr('secret', out)});');
   return {
-    'name': 'ML-KEM-$level',
-    'level': level,
+    ..._about(scheme),
     'sharedSecret': encodeFormat(secret.bytes, out),
-    'sizes': _sizes(level),
     'dart': '$s',
   };
 }
@@ -225,10 +210,10 @@ Map<String, Object?> _decaps(Args a, String out) {
 /// it. With `tamper`, one bit of the ciphertext flips on the way, and
 /// Alice gets an unrelated secret.
 Map<String, Object?> _exchange(Args a, String out) {
-  final level = _level(a);
-  final kem = _kem(level);
-  final given = _seed(a);
-  final seed = given ?? randomBytes(_seedSize);
+  final scheme = _scheme(a);
+  final kem = scheme.kem;
+  final given = seedBytes(a, kem.name, kem.seedSize);
+  final seed = seedOrRandom(given, kem.seedSize);
   final tamper = a.flag('tamper');
   final message = a.opt('message');
 
@@ -240,10 +225,10 @@ Map<String, Object?> _exchange(Args a, String out) {
   final match = shared.isEqual(bob.sharedSecret);
 
   final s = Snippet()..use('cipherlib');
-  s.add('final kem = MLKEM.kem$level();');
+  s.add('${scheme.dart};');
   s.gap();
   s.note('1. Alice makes a key pair and sends the encapsulation key');
-  _seedLines(s, given);
+  seedLine(s, given, kem.seedSize);
   s.add('final alice = kem.keygen(seed: seed);');
   s.gap();
   s.note('2. Bob encapsulates: a shared secret, and a ciphertext for Alice');
@@ -258,23 +243,7 @@ Map<String, Object?> _exchange(Args a, String out) {
 
   Map<String, Object?>? sealed;
   if (message != null && message.isNotEmpty) {
-    final box = XChaCha20Poly1305(bob.sharedSecret.bytes);
-    final bytes = box.seal(toUtf8(message));
-    box.dispose();
-    final open = XChaCha20Poly1305(shared.bytes);
-    String? opened;
-    try {
-      opened = fromUtf8(open.open(bytes));
-    } on AuthenticationException {
-      opened = null;
-    } finally {
-      open.dispose();
-    }
-    sealed = {
-      'algorithm': 'XChaCha20-Poly1305',
-      'sealed': toBase64(bytes),
-      'opened': opened,
-    };
+    sealed = sealWith(bob.sharedSecret.bytes, shared.bytes, message);
     s.gap();
     s.note('4. The secret keys an AEAD: Bob seals, Alice opens');
     s.add('final sealed = XChaCha20Poly1305(bob.sharedSecret.bytes)'
@@ -291,8 +260,7 @@ Map<String, Object?> _exchange(Args a, String out) {
   }
 
   return {
-    'name': 'ML-KEM-$level',
-    'level': level,
+    ..._about(scheme),
     'seed': encodeFormat(seed, out),
     'encapsulationKey': encodeFormat(alice.encapsulationKey, out),
     'decapsulationKey': encodeFormat(alice.decapsulationKey, out),
@@ -302,7 +270,6 @@ Map<String, Object?> _exchange(Args a, String out) {
     'match': match,
     if (tamper) 'tampered': true,
     if (sealed != null) 'message': sealed,
-    'sizes': _sizes(level),
     // 0.1 fields, kept for scripts.
     'encapsulationKeySize': alice.encapsulationKey.length,
     'decapsulationKeySize': alice.decapsulationKey.length,

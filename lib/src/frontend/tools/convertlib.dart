@@ -72,7 +72,9 @@ final List<Tool> convertlibTools = [
     op: 'unicode',
     title: 'Unicode inspector',
     description: 'List the code points of a string, with the bytes of each '
-        'in UTF-8, UTF-16 and UTF-32, and the length of the string in each.',
+        'in UTF-8, UTF-16 and UTF-32, and the length of the string in each. '
+        'Also gives the text in Normalization Form C when it is not in it: '
+        'two strings that look the same may differ in this.',
     data: 'input',
     params: [
       Param('input', 'string', 'The text.', required: true),
@@ -167,6 +169,32 @@ final List<Tool> convertlibTools = [
           choices: ['toNumber', 'toBytes'], defaultValue: 'toNumber'),
       const Param('byteOrder', 'string', 'Most significant byte first or last.',
           choices: ['big', 'little'], defaultValue: 'big'),
+    ],
+  ),
+  Tool(
+    name: 'pem',
+    library: 'convertlib',
+    summary: 'Read the bytes of a PEM file, or write bytes as PEM',
+    op: 'pem',
+    title: 'PEM',
+    description: 'Read every block of a PEM text (RFC 7468), such as a key '
+        'or a certificate chain: its label and its bytes, usually DER. Or '
+        'write bytes as one block. It does not read the fields inside.',
+    data: 'input',
+    dataFormat: 'inputFormat',
+    textDirection: 'decode',
+    defaults: const {'direction': 'decode'},
+    params: [
+      const Param('input', 'string', 'The PEM text, or the bytes to write.',
+          required: true),
+      const Param('direction', 'string', 'Decode or encode.',
+          choices: ['decode', 'encode'], defaultValue: 'decode'),
+      formatParam('inputFormat', 'the bytes to encode', fallback: 'hex'),
+      const Param('label', 'string',
+          'To encode: what the bytes are, such as CERTIFICATE.',
+          defaultValue: 'PUBLIC KEY'),
+      Param('outputFormat', 'string', 'To decode: $outputNote',
+          choices: formats, defaultValue: 'hex'),
     ],
   ),
   const Tool(

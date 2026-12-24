@@ -3,7 +3,8 @@
 
 // The tools on hashlib: hashes, MACs, passwords, codes and random values.
 
-import '../../../engine.dart' show argon2Presets, hashAlgorithms, macHashIds;
+import '../../../engine.dart'
+    show argon2Presets, hashAlgorithms, macAlgorithms, macHashIds;
 import 'tool.dart';
 
 /// The hashlib tools, in the order `bitanon help` lists them.
@@ -60,12 +61,12 @@ final List<Tool> hashlibTools = [
   Tool(
     name: 'mac',
     library: 'hashlib',
-    summary: 'Keyed BLAKE2b, BLAKE2s, BLAKE3 or one-time Poly1305',
+    summary: 'Keyed BLAKE2 and BLAKE3, AES-CMAC or one-time Poly1305',
     op: 'mac',
     title: 'Keyed MAC',
-    description: 'Compute a MAC with a hash that takes a key directly: '
-        'keyed BLAKE2b or BLAKE2s (RFC 7693), keyed BLAKE3, or Poly1305 '
-        '(RFC 8439), a one-time MAC.',
+    description: 'Compute a MAC with an algorithm that takes a key '
+        'directly: keyed BLAKE2b or BLAKE2s (RFC 7693), keyed BLAKE3, '
+        'AES-CMAC (RFC 4493), or Poly1305 (RFC 8439), a one-time MAC.',
     data: 'message',
     dataFormat: 'messageFormat',
     params: [
@@ -76,17 +77,16 @@ final List<Tool> hashlibTools = [
           'key',
           'string',
           'The secret key: 1 to 64 bytes for BLAKE2b, 1 to 32 for BLAKE2s, '
-              '32 for BLAKE3 and Poly1305.',
+              '16, 24 or 32 for AES-CMAC, 32 for BLAKE3 and Poly1305.',
           required: true),
       formatParam('keyFormat', 'the key'),
-      const Param('algorithm', 'string', 'The MAC.',
-          choices: ['blake2b', 'blake2s', 'blake3', 'poly1305'],
-          defaultValue: 'blake2b'),
+      Param('algorithm', 'string', 'The MAC.',
+          choices: macAlgorithms.keys.toList(), defaultValue: 'blake2b'),
       const Param(
           'bits',
           'integer',
-          'Output length in bits for BLAKE2 and BLAKE3. Defaults to 512 '
-              '(BLAKE2b) or 256.'),
+          'Output length in bits for BLAKE2, BLAKE3 and AES-CMAC. Defaults '
+              'to 512 (BLAKE2b), 256 or 128 (AES-CMAC).'),
       Param('outputFormat', 'string', outputNote,
           choices: formats, defaultValue: 'hex'),
     ],

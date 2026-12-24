@@ -9,10 +9,15 @@
 
 import 'args.dart';
 import 'cipherlib/aead.dart';
+import 'cipherlib/agreement.dart';
 import 'cipherlib/block.dart';
+import 'cipherlib/ff1.dart';
+import 'cipherlib/keywrap.dart';
 import 'cipherlib/mlkem.dart';
+import 'cipherlib/signature.dart';
 import 'cipherlib/stream.dart';
 import 'convertlib/codecs.dart';
+import 'convertlib/pem.dart';
 import 'hashlib/hashes.dart';
 import 'hashlib/otp.dart';
 import 'hashlib/passwords.dart';
@@ -40,6 +45,7 @@ final Map<String, Operation> operations = {
   'multibase': (library: 'convertlib', run: multibase),
   'bigint': (library: 'convertlib', run: bigint),
   'crypt': (library: 'convertlib', run: crypt),
+  'pem': (library: 'convertlib', run: pemOp),
   // hashlib
   'hash': (library: 'hashlib', run: hash),
   'hmac': (library: 'hashlib', run: hmac),
@@ -62,5 +68,11 @@ final Map<String, Operation> operations = {
   'blockCipher': (library: 'cipherlib', run: blockCipher),
   'aes': (library: 'cipherlib', run: blockCipher),
   'streamCipher': (library: 'cipherlib', run: streamCipher),
+  'keyWrap': (library: 'cipherlib', run: keyWrap),
+  'ff1': (library: 'cipherlib', run: ff1),
+  'signKeygen': (library: 'cipherlib', run: signKeygen),
+  'sign': (library: 'cipherlib', run: signMessage),
+  'verify': (library: 'cipherlib', run: verifySignature),
+  'keyAgreement': (library: 'cipherlib', run: keyAgreement),
   'mlkem': (library: 'cipherlib', run: mlkem),
 };

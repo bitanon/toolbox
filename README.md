@@ -53,9 +53,9 @@ each tool shows how to do what it just did.
 
 | Library | Operations |
 | --- | --- |
-| [convertlib](https://bitanon.dev/convertlib/) | `convert` (51 formats: every Base-N, Base32, Base64 and Base85 variant, percent, quoted-printable, UTF-8/16/32, Latin-1, ASCII), `formats`, `transcode` (Punycode, IDNA, IMAP UTF-7), `unicode`, `bech32` (Bech32, Bech32m, Nostr keys), `segwit` (Bitcoin addresses), `multibase`, `bigint`, `crypt` |
-| [hashlib](https://bitanon.dev/hashlib/) | `hash` (SHA-2, SHA-3, SHAKE, Keccak, BLAKE2, BLAKE3, RIPEMD, SM3, Streebog, Whirlpool, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash, rapidhash), `hmac`, `mac` (keyed BLAKE2b, BLAKE2s, BLAKE3, Poly1305), `argon2Hash`, `argon2Verify`, `bcryptHash`, `bcryptVerify`, `scrypt`, `pbkdf2`, `hkdf`, `totp`, `hotp`, `random`, `uuid` (v1 to v8) |
-| [cipherlib](https://bitanon.dev/cipherlib/) | `aeadEncrypt`, `aeadDecrypt` (XChaCha20-Poly1305, ChaCha20-Poly1305, AES-GCM, AES-GCM-SIV, AES-CCM, XSalsa20-Poly1305), `blockCipher` (AES in ECB, CBC, CTR, CFB, CFB8, OFB, PCBC, IGE and XTS; Blowfish and Twofish in ECB, CBC and CTR; five paddings), `streamCipher` (ChaCha20, XChaCha20, Salsa20, XSalsa20, XOR), `mlkem` (ML-KEM-512/768/1024: a full exchange with an AEAD step and a tamper demo, or keygen, encaps and decaps on their own) |
+| [convertlib](https://bitanon.dev/convertlib/) | `convert` (51 formats: every Base-N, Base32, Base64 and Base85 variant, percent, quoted-printable, UTF-8/16/32, Latin-1, ASCII), `formats`, `transcode` (Punycode, IDNA, IMAP UTF-7), `unicode` (code points and Normalization Form C), `bech32` (Bech32, Bech32m, Nostr keys), `segwit` (Bitcoin addresses), `multibase`, `bigint`, `pem` (RFC 7468: keys and certificate chains), `crypt` |
+| [hashlib](https://bitanon.dev/hashlib/) | `hash` (SHA-2, SHA-3, SHAKE, Keccak, BLAKE2, BLAKE3, RIPEMD, SM3, Streebog, Whirlpool, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash, rapidhash), `hmac`, `mac` (keyed BLAKE2b, BLAKE2s, BLAKE3, AES-CMAC, Poly1305), `argon2Hash`, `argon2Verify`, `bcryptHash`, `bcryptVerify`, `scrypt`, `pbkdf2`, `hkdf`, `totp`, `hotp`, `random`, `uuid` (v1 to v8) |
+| [cipherlib](https://bitanon.dev/cipherlib/) | `aeadEncrypt`, `aeadDecrypt` (XChaCha20-Poly1305, ChaCha20-Poly1305, AES-GCM, AES-GCM-SIV, AES-CCM, AES-SIV, AES-EAX, AES-OCB, XSalsa20-Poly1305), `blockCipher` (AES in ECB, CBC, CTR, CFB, CFB8, OFB, PCBC, IGE and XTS; Blowfish and Twofish in ECB, CBC and CTR; five paddings), `streamCipher` (ChaCha20, XChaCha20, Salsa20, XSalsa20, XOR), `keyWrap` (AES-KW, AES-KWP), `ff1` (format-preserving encryption), `signKeygen`, `sign` and `verify` (Ed25519, Ed25519ph, ECDSA P-384, ML-DSA-44/65/87), `keyAgreement` (X25519, ECDH P-384), `mlkem` (ML-KEM-512/768/1024 and the hybrids X-Wing and MLKEM1024-P384: a full exchange with an AEAD step and a tamper demo, or keygen, encaps and decaps on their own) |
 
 The code is laid out the same way: `lib/src/engine/<library>/`, one file
 per topic, each opening with what it teaches.
@@ -104,6 +104,7 @@ bitanon hash --file archive.zip --algorithm sha256,blake2b256
 echo -n "hello" | bitanon convert --to base64
 bitanon aead-encrypt "secret" --key $(bitanon random --length 32)
 bitanon uuid --version 7 --count 3
+bitanon sign-keygen                      # then: sign, verify (exit code 1 if not valid)
 bitanon bech32 --direction decode npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg
 bitanon hash abc --dart                  # the Dart program behind the answer
 bitanon help                             # every tool; bitanon help <tool> for options
@@ -144,6 +145,7 @@ dart run bin/bitanon.dart hash abc       # the command, from source
 dart compile exe bin/bitanon.dart -o build/bitanon
 node tool/check_cli.mjs build/bitanon    # the binary, end to end
 dart run tool/check_snippets.dart        # every `dart` program compiles, runs and agrees
+dart run tool/check_latest.dart          # no library is held back by pubspec.yaml
 ```
 
 Layout: `lib/src/engine/` is the engine, one folder per library

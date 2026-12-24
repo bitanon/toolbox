@@ -317,6 +317,8 @@ String render(
     case 'punycode':
     case 'transcode':
     case 'random':
+    case 'keyWrap':
+    case 'ff1':
       b.writeln(r['value']);
     case 'argon2Hash':
     case 'bcryptHash':
@@ -365,6 +367,7 @@ String render(
         'UTF-8 bytes': r['utf8Bytes'],
         'UTF-16 units': r['utf16Units'],
         'UTF-32 bytes': r['utf32Bytes'],
+        'NFC': r['isNfc'] == true ? 'yes' : 'no, NFC is ${r['nfc']}',
       });
       for (final c in (r['characters'] as List).cast<Map<String, Object?>>()) {
         b.writeln('${c['codePoint']}  ${c['char']}  UTF-8 ${c['utf8']}  '
@@ -397,6 +400,35 @@ String render(
         for (final e in params.entries) '${e.key}': e.value,
         'salt': r['salt'],
         'hash': r['hash'],
+      });
+    case 'pem':
+      final blocks = r['blocks'] as List?;
+      if (blocks == null) {
+        b.write(r['value']);
+      } else {
+        for (final x in blocks.cast<Map<String, Object?>>()) {
+          lines(
+              {'label': x['label'], 'bytes': x['bytes'], 'value': x['value']});
+        }
+      }
+    case 'signKeygen':
+      lines({
+        'name': r['name'],
+        'seed': r['seed'],
+        'privateKey': r['privateKey'],
+        'publicKey': r['publicKey'],
+      });
+    case 'sign':
+      lines({'signature': r['signature'], 'publicKey': r['publicKey']});
+    case 'verify':
+      b.writeln(r['match'] == true ? 'valid' : 'not valid');
+      if (r['note'] != null) b.writeln(r['note']);
+    case 'keyAgreement':
+      final message = r.remove('message') as Map?;
+      lines({
+        ...r,
+        if (message != null) 'sealed': message['sealed'],
+        if (message != null) 'opened': message['opened'],
       });
     case 'mlkem':
       final message = r['message'] as Map?;
