@@ -1,3 +1,16 @@
+# _next_
+
+- On cipherlib 0.11, hashlib 4.2.5 and convertlib 4.4.4. A weekly CI job fails when `pubspec.yaml` holds a newer library back, as it did with cipherlib 0.11.
+- `sign-keygen`, `sign` and `verify`: Ed25519, Ed25519ph, ECDSA P-384 (as `r` then `s`, or DER) and the post-quantum ML-DSA-44, 65 and 87, with a context where the scheme takes one.
+- `key-agreement`: X25519 and ECDH P-384, a whole exchange with HKDF and a sealed message, or one side on its own.
+- `mlkem` runs the hybrids X-Wing and MLKEM1024-P384 too, picked with `algorithm`; `level` still works. In `options`, `kems` replaces `mlkem`.
+- `aead-encrypt` and `aead-decrypt`: AES-SIV, AES-EAX and AES-OCB. `mac`: AES-CMAC. In `options`, a MAC has `keySizes` in place of `keySize`.
+- `key-wrap`: AES-KW and AES-KWP. `ff1`: format-preserving encryption.
+- `pem` reads every block of a PEM file, or writes one. `unicode` says whether text is in Normalization Form C, and gives it if not.
+- Fix: a sealed box made with a nonce of an unusual size, such as 13 bytes for AES-CCM, could not be opened. `nonceSize` names the size.
+- Fix: `bech32` and `multibase` with `--direction decode` took text from a file or standard input as raw bytes, and failed.
+- Fix: the Dart program for `unicode` cut text after 40 characters.
+
 # 0.2.0
 
 - **Breaking:** on cipherlib 0.10, hashlib 4.2 and convertlib 4.4. The `aes` operation is now `blockCipher` (the `aes` op and tool name still work); its CCM mode moved to `aeadEncrypt`/`aeadDecrypt` as `aes-ccm`. AES-XTS refuses a key whose two halves are equal, as cipherlib 0.10 does. Format ids are now the names of convertlib's `Codecs` (`base64UrlSafeNoPadding`, `base32Crockford`, ...); the 0.1 ids still work.

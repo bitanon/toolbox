@@ -119,6 +119,39 @@ const checks = [
   // NIST ACVP ML-KEM-keyGen-FIPS203 AFT, ML-KEM-768 tcId 26 (SHA-256 of ek)
   ['ML-KEM keygen', () => hash('sha256', run('mlkem', { mode: 'keygen', level: 768, seed: 'E582B7D75E6C80B05AE392A1FC9F7153B12390FD99930368CC67A768BAEBC8A01CDACB8740C0B87C4A379575F187B367CBFA3B300BF591B109F79816E9CBE8F0' }).encapsulationKey, 'hex'), '4158f6afb5e516c99f1da07da8c651348422b17c1f4e9a08ad73fb1f91249b3e'],
   ['ML-KEM tamper', () => { const r = run('mlkem', { level: 512, tamper: true, message: 'hi' }); return !r.match && r.message.opened === null; }, true],
+  // RFC 4493 example 2, RFC 7253 sample 2, the EAX paper's second vector
+  ['AES-CMAC', () => run('mac', { algorithm: 'aes-cmac', key: '2b7e151628aed2a6abf7158809cf4f3c', keyFormat: 'hex', message: '6bc1bee22e409f96e93d7e117393172a', messageFormat: 'hex' }).value, '070a16b46b4d4144f79bdd9dd04a287c'],
+  ['AES-OCB', () => run('aeadEncrypt', { algorithm: 'aes-ocb', key: '000102030405060708090a0b0c0d0e0f', nonce: 'bbaa99887766554433221101', aad: '0001020304050607', aadFormat: 'hex', plaintext: '0001020304050607', plaintextFormat: 'hex' }).tag, '5725bda0d3b4eb3a257c9af1f8f03009'],
+  ['AES-EAX', () => run('aeadEncrypt', { algorithm: 'aes-eax', key: '91945d3f4dcbee0bf45ef52255f095a4', nonce: 'becaf043b0a23d843194ba972c66debd', aad: 'fa3bfd4806eb53fa', aadFormat: 'hex', plaintext: 'f7fb', plaintextFormat: 'hex' }).tag, '5c4c9331049d0bdab0277408f67967e5'],
+  // Python's cryptography: AESSIV(key).encrypt(plaintext, [aad, nonce])
+  ['AES-SIV', () => run('aeadEncrypt', { algorithm: 'aes-siv', key: '7f7e7d7c7b7a79787776757473727170404142434445464748494a4b4c4d4e4f', nonce: '09f911029d74e35bd84156c5635688c0', aad: '102030405060708090a0', aadFormat: 'hex', plaintext: 'this is some plaintext to encrypt using SIV-AES' }).tag, '5ca4b19c5256417d80886286aab74cc0'],
+  // RFC 3394 4.1, NIST FF1 sample 2
+  ['AES-KW', () => run('keyWrap', { key: '000102030405060708090a0b0c0d0e0f', input: '00112233445566778899aabbccddeeff' }).value, '1fa68b0a8112b447aef34bd8fb5a7b829d3e862371d2cfe5'],
+  ['FF1', () => run('ff1', { key: '2b7e151628aed2a6abf7158809cf4f3c', input: '0123456789', tweak: '39383736353433323130', tweakFormat: 'hex' }).value, '6124200773'],
+  // RFC 8032 7.1 TEST 2, RFC 6979 A.2.6 "sample", ACVP ML-DSA-keyGen (SHA-256 of pk)
+  ['Ed25519', () => run('sign', { privateKey: '4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb', message: '72', messageFormat: 'hex' }).signature, '92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00'],
+  ['ECDSA P-384', () => run('sign', { algorithm: 'ecdsa-p384', privateKey: '6b9d3dad2e1b8c1c05b19875b6659f4de23c3b667bf297ba9aa47740787137d896d5724e4c70a825f872c9ea60d2edf5', message: 'sample', deterministic: true }).signature, '94edbb92a5ecb8aad4736e56c691916b3f88140666ce9fa73d64c4ea95ad133c81a648152e44acf96e36dd1e80fabe4699ef4aeb15f178cea1fe40db2603138f130e740a19624526203b6351d0a3a94fa329c145786e679e7b82c71a38628ac8'],
+  ['ML-DSA keygen', () => hash('sha256', run('signKeygen', { algorithm: 'ml-dsa-44', seed: '0b12fa1c4d28bc2ee27d7973ae400991b26c7d97497b4f4eef66d2d945bdd22b' }).publicKey, 'hex'), 'a7c7d2055af14cf83f371b775bdc826a1f4c06ff753a141a9e99d15ddf27086b'],
+  [
+    'Every signature scheme verifies its own, and no other message',
+    () =>
+      run('options', {})
+        .signatures.filter(({ id }) => {
+          const algorithm = id;
+          const { signature, publicKey } = run('sign', { algorithm, message: 'm', seed: run('signKeygen', { algorithm }).seed });
+          const check = (message) => run('verify', { algorithm, message, publicKey, signature }).match;
+          return check('m') !== true || check('n') !== false;
+        })
+        .map((s) => s.id)
+        .join(', '),
+    '',
+  ],
+  // RFC 7748 6.1
+  ['X25519', () => run('keyAgreement', { mode: 'shared', privateKey: '77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a', publicKey: 'de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f' }).sharedSecret, '4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742'],
+  ['Key agreements agree', () => run('options', {}).agreements.every(({ id }) => run('keyAgreement', { algorithm: id, message: 'hi' }).message.opened === 'hi'), true],
+  ['Every KEM agrees', () => run('options', {}).kems.every(({ id }) => run('mlkem', { algorithm: id }).match), true],
+  ['PEM', () => run('pem', { input: '-----BEGIN X-----\nAP8=\n-----END X-----' }).value, '00ff'],
+  ['Normalization', () => run('unicode', { input: 'e\u0301' }).nfc, '\u00e9'],
 ];
 
 let failed = 0;

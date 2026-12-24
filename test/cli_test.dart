@@ -127,6 +127,30 @@ void main() {
           await cli(['bech32', '--direction', 'decode'], stdin: '$address\n');
       expect(code, 0);
       expect(back, contains('00ff'));
+      final (_, pem, _) = await cli(
+          ['pem', '--direction', 'encode', '--label', 'X', '--file', 'a.bin'],
+          files: files);
+      expect(pem, '-----BEGIN X-----\nAP8=\n-----END X-----\n');
+      final (_, block, _) = await cli(['pem'], stdin: '$pem$pem');
+      expect(block, 'label: X\nbytes: 2\nvalue: 00ff\n' * 2);
+    });
+
+    test('sign and verify, with the exit code for the answer', () async {
+      const public =
+          'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
+      final (_, signed, _) = await cli([
+        'sign', 'hi', '--private-key', //
+        '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60',
+      ]);
+      expect(signed, contains('publicKey: $public'));
+      final signature = signed.split('\n').first.split(' ').last;
+      final check = [
+        'verify', '--public-key', public, '--signature', signature, //
+      ];
+      final (code, out, _) = await cli([...check, 'hi']);
+      expect((code, out), (0, 'valid\n'));
+      final (code2, out2, _) = await cli([...check, 'ho']);
+      expect((code2, out2), (1, 'not valid\n'));
     });
 
     test('HMAC with flags', () async {

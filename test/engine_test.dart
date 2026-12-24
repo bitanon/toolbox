@@ -7,33 +7,11 @@
 // vector does not fit, the reference value comes from Python's standard
 // library or the `cryptography` package, with the command noted.
 
-import 'dart:convert';
-
 import 'package:bitanon_toolbox/engine.dart';
 import 'package:test/test.dart';
 
 import 'fixtures/mlkem_vectors.dart';
-
-Map<String, Object?> ok(String op, Map<String, Object?> args) {
-  final r = jsonDecode(runJson(op, jsonEncode(args))) as Map<String, Object?>;
-  expect(r['ok'], isTrue, reason: '${r['error']}');
-  return r;
-}
-
-String error(String op, Map<String, Object?> args) {
-  final r = jsonDecode(runJson(op, jsonEncode(args))) as Map<String, Object?>;
-  expect(r['ok'], isFalse);
-  return r['error'] as String;
-}
-
-String hashOf(String id, String input, [String format = 'text']) {
-  final r = ok('hash', {
-    'input': input,
-    'inputFormat': format,
-    'algorithms': [id],
-  });
-  return ((r['results'] as List).single as Map)['value'] as String;
-}
+import 'utils.dart';
 
 void main() {
   group('hash', () {
@@ -475,7 +453,8 @@ void main() {
       expect(
           error('mlkem', {'mode': 'encaps', 'encapsulationKey': '00' * 10}),
           'The encapsulation key is 10 bytes. It must be 800 (ML-KEM-512), '
-          '1184 (ML-KEM-768) or 1568 (ML-KEM-1024).');
+          '1184 (ML-KEM-768), 1568 (ML-KEM-1024), 1216 (X-Wing) or 1665 '
+          '(MLKEM1024-P384).');
       expect(error('mlkem', {'mode': 'decaps', 'ciphertext': ''}),
           'Enter the ciphertext.');
       expect(
@@ -893,6 +872,19 @@ void main() {
       expect(chars[1]['codePoint'], 'U+1F600');
       expect(chars[1]['utf8'], 'f0 9f 98 80');
       expect(chars[1]['utf16'], 'd8 3d de 00');
+      expect(r['isNfc'], isTrue);
+      expect(r['nfc'], isNull);
+    });
+    // UAX #15: e and a combining acute accent compose; the Kelvin sign is K
+    test('Normalization Form C', () {
+      final r = ok('unicode', {'input': 'cafe\u0301 \u212a'});
+      expect(r['isNfc'], isFalse);
+      expect(r['nfc'], 'caf\u00e9 K');
+      expect(r['codePoints'], 7);
+      expect(r['nfcCodePoints'], 6);
+    });
+    test('the program has the whole text', () {
+      expect(ok('unicode', {'input': 'x' * 60})['dart'], contains('x' * 60));
     });
   });
 
@@ -969,6 +961,43 @@ void main() {
       expect(r['text'], 'yes mani !');
       expect(error('multibase', {'direction': 'decode', 'input': '?x'}),
           contains('prefix'));
+    });
+  });
+
+  group('PEM', () {
+    // RFC 7468 section 13, an Ed25519-sized body: `openssl asn1parse` reads
+    // the same bytes
+    const key = '-----BEGIN PUBLIC KEY-----\n'
+        'MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=\n'
+        '-----END PUBLIC KEY-----\n';
+    const der = '302a300506032b6570032100'
+        '19bf44096984cdfe8541bac167dc3b96c85086aa30b6b6cb0c5c38ad703166e1';
+    test('a key is its label and its bytes, both ways', () {
+      final r = ok('pem', {'input': key});
+      expect(r['label'], 'PUBLIC KEY');
+      expect(r['value'], der);
+      expect(r['bytes'], 44);
+      expect(ok('pem', {'direction': 'encode', 'input': der})['value'], key);
+    });
+    test('every block of a file is read, with text around them', () {
+      final r = ok('pem', {
+        'input': 'subject=a\n$key\nissuer=b\n-----BEGIN X-----\r\nAAEC\r\n'
+            '-----END X-----',
+        'outputFormat': 'base64',
+      });
+      expect(r['count'], 2);
+      final blocks = (r['blocks'] as List).cast<Map>();
+      expect([for (final b in blocks) b['label']], ['PUBLIC KEY', 'X']);
+      expect(blocks[1]['value'], 'AAEC');
+    });
+    test('mistakes are named', () {
+      expect(error('pem', {'input': 'abc'}), contains('no PEM block'));
+      expect(
+          error(
+              'pem', {'input': '$key-----BEGIN A-----\nAAEC\n-----END B-----'}),
+          startsWith('Block 2 is not valid PEM: '));
+      expect(error('pem', {'direction': 'encode', 'input': '00', 'label': 'é'}),
+          startsWith('A label is'));
     });
   });
 
@@ -1063,6 +1092,20 @@ void main() {
       });
       expect(r['value'], 'a8061dc1305136c6c22b8baf0c0127a9');
       expect(r['note'], contains('one-time'));
+    });
+    // RFC 4493 section 4, example 2
+    test('AES-CMAC', () {
+      final args = {
+        'algorithm': 'aes-cmac',
+        'key': '2b7e151628aed2a6abf7158809cf4f3c',
+        'keyFormat': 'hex',
+        'message': '6bc1bee22e409f96e93d7e117393172a',
+        'messageFormat': 'hex',
+      };
+      expect(ok('mac', args)['value'], '070a16b46b4d4144f79bdd9dd04a287c');
+      // RFC 4494: the first 96 bits
+      expect(ok('mac', {...args, 'bits': 96})['value'],
+          '070a16b46b4d4144f79bdd9d');
     });
     test('keyed BLAKE3 needs a 32-byte key', () {
       expect(
@@ -1214,6 +1257,73 @@ void main() {
       expect('${r['ciphertext']}${r['tag']}',
           'b5d839330ac7b786578782fff6013b815b287c22493a364c');
     });
+    // The RFC 5297 examples have no nonce, or two parts of associated data.
+    // This is the second one with one part, from Python's `cryptography`:
+    // AESSIV(key).encrypt(plaintext, [aad, nonce]).hex()
+    test('AES-SIV puts the tag first', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'aes-siv',
+        'key':
+            '7f7e7d7c7b7a79787776757473727170404142434445464748494a4b4c4d4e4f',
+        'nonce': '09f911029d74e35bd84156c5635688c0',
+        'aad': '102030405060708090a0',
+        'aadFormat': 'hex',
+        'plaintext': 'this is some plaintext to encrypt using SIV-AES',
+      });
+      expect(
+          '${r['tag']}${r['ciphertext']}',
+          '5ca4b19c5256417d80886286aab74cc034fc66c2fede2e822061dfa18006039b'
+              '0ed15f213e482db7c35f0f19319fb9eb27989f0d095ff0e898d0f69fc83eac');
+      expect([for (final p in (r['layout'] as List).cast<Map>()) p['part']],
+          ['nonce', 'tag', 'ciphertext']);
+    });
+    // The EAX paper (eprint 2003/069), appendix G, the second vector
+    test('AES-EAX (EAX paper)', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'aes-eax',
+        'key': '91945d3f4dcbee0bf45ef52255f095a4',
+        'nonce': 'becaf043b0a23d843194ba972c66debd',
+        'aad': 'fa3bfd4806eb53fa',
+        'aadFormat': 'hex',
+        'plaintext': 'f7fb',
+        'plaintextFormat': 'hex',
+      });
+      expect(r['ciphertext'], '19dd');
+      expect(r['tag'], '5c4c9331049d0bdab0277408f67967e5');
+    });
+    // RFC 7253 appendix A, the second sample
+    test('AES-OCB (RFC 7253)', () {
+      final r = ok('aeadEncrypt', {
+        'algorithm': 'aes-ocb',
+        'key': '000102030405060708090a0b0c0d0e0f',
+        'nonce': 'bbaa99887766554433221101',
+        'aad': '0001020304050607',
+        'aadFormat': 'hex',
+        'plaintext': '0001020304050607',
+        'plaintextFormat': 'hex',
+      });
+      expect(r['ciphertext'], '6820b3657b6f615a');
+      expect(r['tag'], '5725bda0d3b4eb3a257c9af1f8f03009');
+    });
+    test('a sealed box with a nonce of another size opens', () {
+      for (final (id, size) in [
+        ('aes-gcm', 16),
+        ('aes-ccm', 13),
+        ('aes-eax', 12),
+        ('aes-ocb', 12),
+      ]) {
+        final args = {
+          'algorithm': id,
+          'key': '00' * 32,
+          'nonceSize': size,
+        };
+        final r = ok('aeadEncrypt', {...args, 'plaintext': 'hi'});
+        expect(r['nonce'], hasLength(size * 2), reason: id);
+        expect(
+            ok('aeadDecrypt', {...args, 'sealed': r['sealed']})['text'], 'hi',
+            reason: id);
+      }
+    });
     test('XSalsa20-Poly1305 puts the tag first and takes no AAD', () {
       final r = ok('aeadEncrypt', {
         'algorithm': 'xsalsa20-poly1305',
@@ -1338,8 +1448,16 @@ void main() {
       expect([for (final x in r['paddings'] as List) x['id']], paddingNames);
       expect([for (final x in r['argon2Presets'] as List) x['id']],
           argon2Presets.keys.toList());
-      expect([for (final x in r['mlkem'] as List) x['level']],
-          mlkemSizes.keys.toList());
+      expect([for (final x in r['macs'] as List) x['id']],
+          macAlgorithms.keys.toList());
+      expect([for (final x in r['kems'] as List) x['id']],
+          kemSchemes.keys.toList());
+      expect([for (final x in r['signatures'] as List) x['id']],
+          signatureSchemes.keys.toList());
+      expect([for (final x in r['agreements'] as List) x['id']],
+          agreementSchemes.keys.toList());
+      expect([for (final x in r['keyWraps'] as List) x['id']],
+          keyWraps.keys.toList());
       expect(r['uuidVersions'], [4, 7, 1, 6, 5, 3, 8]);
     });
     test('every UUID version it lists works', () {
@@ -1371,6 +1489,8 @@ void main() {
           }
         ),
         ('mlkem', <String, Object?>{}),
+        ('keyAgreement', <String, Object?>{}),
+        ('signKeygen', <String, Object?>{}),
       ]) {
         final dart = ok(op, args)['dart'] as String;
         expect(dart, startsWith('import '), reason: op);

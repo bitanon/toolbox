@@ -21,13 +21,17 @@ import 'src/engine/registry.dart';
 
 export 'src/engine/args.dart' show ToolError;
 export 'src/engine/cipherlib/aead.dart' show aeadAlgorithms;
+export 'src/engine/cipherlib/agreement.dart'
+    show agreementModes, agreementSchemes;
 export 'src/engine/cipherlib/block.dart'
     show allBlockModes, blockModes, paddingNames;
-export 'src/engine/cipherlib/mlkem.dart' show mlkemModes, mlkemSizes;
+export 'src/engine/cipherlib/keywrap.dart' show keyWraps;
+export 'src/engine/cipherlib/mlkem.dart' show kemSchemes, mlkemModes;
+export 'src/engine/cipherlib/signature.dart' show signatureSchemes;
 export 'src/engine/cipherlib/stream.dart' show streamCiphers;
 export 'src/engine/formats.dart' show byteFormats, formatAliases, formatIds;
 export 'src/engine/hashlib/hashes.dart'
-    show hashAlgorithms, hashKinds, macHashIds;
+    show hashAlgorithms, hashKinds, macAlgorithms, macHashIds;
 export 'src/engine/hashlib/passwords.dart' show argon2Presets;
 export 'src/engine/registry.dart' show Operation, operations;
 

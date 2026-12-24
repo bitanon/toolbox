@@ -10,8 +10,11 @@ import 'package:hashlib/random.dart' show RNG;
 
 import 'args.dart';
 import 'cipherlib/aead.dart';
+import 'cipherlib/agreement.dart';
 import 'cipherlib/block.dart';
+import 'cipherlib/keywrap.dart';
 import 'cipherlib/mlkem.dart';
+import 'cipherlib/signature.dart';
 import 'cipherlib/stream.dart';
 import 'convertlib/codecs.dart';
 import 'formats.dart';
@@ -35,10 +38,13 @@ Map<String, Object?> options(Args a) => {
       ],
       'hashKinds': hashKinds,
       'macs': [
-        {'id': 'blake3', 'name': 'BLAKE3', 'keySize': 32},
-        {'id': 'blake2b', 'name': 'BLAKE2b', 'maxBits': 512},
-        {'id': 'blake2s', 'name': 'BLAKE2s', 'maxBits': 256},
-        {'id': 'poly1305', 'name': 'Poly1305', 'keySize': 32},
+        for (final MapEntry(key: id, value: m) in macAlgorithms.entries)
+          {
+            'id': id,
+            'name': m.name,
+            'maxBits': m.maxBits,
+            if (m.keySizes case final sizes?) 'keySizes': sizes,
+          }
       ],
       'aeads': [
         for (final e in aeadAlgorithms.entries)
@@ -47,6 +53,8 @@ Map<String, Object?> options(Args a) => {
             'name': e.value.name,
             'keySizes': e.value.keySizes,
             'aad': e.value.aad,
+            'nonceSize': e.value.nonce,
+            'anyNonce': e.value.anyNonce,
           }
       ],
       'blockCiphers': [
@@ -80,13 +88,44 @@ Map<String, Object?> options(Args a) => {
       ],
       'generators': [for (final r in RNG.values) r.name],
       'uuidVersions': uuidVersions,
-      'mlkem': [
-        for (final e in mlkemSizes.entries)
+      'keyWraps': [
+        for (final e in keyWraps.entries) {'id': e.key, 'name': e.value}
+      ],
+      'signatures': [
+        for (final MapEntry(key: id, value: s) in signatureSchemes.entries)
           {
-            'level': e.key,
-            'encapsulationKey': e.value.ek,
-            'decapsulationKey': e.value.dk,
-            'ciphertext': e.value.ct,
+            'id': id,
+            'name': signatureName(id),
+            'postQuantum': s.postQuantum,
+            'context': s.context,
+            'repeats': s.repeatable == null,
+            'seed': s.scheme.seedSize,
+            'privateKey': s.scheme.privateKeySize,
+            'publicKey': s.scheme.publicKeySize,
+            'signature': s.scheme.signatureSize,
+          }
+      ],
+      'agreements': [
+        for (final MapEntry(key: id, value: s) in agreementSchemes.entries)
+          {
+            'id': id,
+            'name': s.name,
+            'seed': s.seed,
+            'privateKey': s.privateKey,
+            'publicKey': s.publicKeys.first,
+            'sharedSecret': s.secret,
+          }
+      ],
+      'kems': [
+        for (final MapEntry(key: id, value: s) in kemSchemes.entries)
+          {
+            'id': id,
+            'name': s.kem.name,
+            'hybrid': s.level == null,
+            'seed': s.kem.seedSize,
+            'encapsulationKey': s.kem.encapsulationKeySize,
+            'decapsulationKey': s.kem.decapsulationKeySize,
+            'ciphertext': s.kem.cipherTextSize,
           }
       ],
     };

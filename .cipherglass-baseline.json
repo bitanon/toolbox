@@ -2,6 +2,18 @@
   "tool": "cipherglass",
   "accepted": [
     {
+      "id": "0d8d0f4b5750aa64",
+      "algorithm": "ECDH P-384",
+      "use": "key exchange",
+      "file": "lib/src/engine/cipherlib/agreement.dart"
+    },
+    {
+      "id": "dcf38453ddfa440b",
+      "algorithm": "X25519",
+      "use": "key exchange",
+      "file": "lib/src/engine/cipherlib/agreement.dart"
+    },
+    {
       "id": "3d56fc4a151a26c1",
       "algorithm": "Twofish-ECB",
       "use": "encryption",
@@ -30,6 +42,54 @@
       "algorithm": "Blowfish-CBC",
       "use": "encryption",
       "file": "lib/src/engine/cipherlib/block.dart"
+    },
+    {
+      "id": "16a641f728df955f",
+      "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "2b12c16aee250740",
+      "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "5acf68955c751ac4",
+      "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "6b892e8b352724d0",
+      "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "95ce5b9d81f627f3",
+      "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "a34293adf1f9f2dc",
+      "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "ad547873f04bb92d",
+      "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "dfaaab5a29d9ab94",
+      "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
     },
     {
       "id": "2c56aadbb2b99d51",

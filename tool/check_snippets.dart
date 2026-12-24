@@ -6,7 +6,10 @@
 // the engine's answer. Every result teaches with its program, so a program
 // that does something else is a bug.
 //
-//   dart run tool/check_snippets.dart [dir]     (default: build/snippets)
+//   dart run tool/check_snippets.dart [dir] [case]
+//
+// [dir] is build/snippets unless given, and [case] runs only the cases
+// whose name starts with it, such as `sign` or `enc_aes`.
 //
 // It writes a package to <dir> (bin/<case>.dart, pubspec.yaml on the same
 // libraries as this one), analyzes it, runs each program, and compares its
@@ -26,7 +29,10 @@ const _prints = {
   'mlkem': 'true',
   'mlkem_s': 'true',
   'mlkem_m': 'refused',
-  'unicode': null,
+  'agree': 'true',
+  'agree_m': 'true',
+  'verify_no': 'false',
+  'unicode': 'false', // the text is not in NFC
   'formats': null,
 };
 
@@ -35,6 +41,9 @@ const _files = {
   'ek.hex': 'encapsulationKey',
   'dk.hex': 'decapsulationKey',
   'ct.hex': 'ciphertext',
+  'sk.hex': 'privateKey',
+  'pk.hex': 'publicKey',
+  'sig.hex': 'signature',
 };
 
 /// Fields that describe a result rather than hold it.
@@ -44,24 +53,29 @@ const _described = {
   'base', 'sizes', 'bits', 'bytes', 'level', 'version', 'memory',
 };
 
+/// The answer of one operation.
+Map<String, Object?> _engine(String op, Map<String, Object?> args) =>
+    jsonDecode(runJson(op, jsonEncode(args))) as Map<String, Object?>;
+
 /// An ML-KEM-512 encapsulation key and a ciphertext to it, from the seed
 /// `42` * 64, made with the engine itself.
-final mlkemKey = (jsonDecode(runJson(
-    'mlkem',
-    jsonEncode({
-      'mode': 'keygen',
-      'level': 512,
-      'seed': '42' * 64,
-    }))) as Map)['encapsulationKey'] as String;
+final mlkemKey = _engine('mlkem',
+    {'mode': 'keygen', 'level': 512, 'seed': '42' * 64})['encapsulationKey'];
 
-final mlkemCiphertext = (jsonDecode(runJson(
-    'mlkem',
-    jsonEncode({
-      'mode': 'encaps',
-      'encapsulationKey': mlkemKey,
-    }))) as Map)['ciphertext'] as String;
+final mlkemCiphertext = _engine(
+    'mlkem', {'mode': 'encaps', 'encapsulationKey': mlkemKey})['ciphertext'];
 
-void main(List<String> a) {
+/// The key pair of the seed `42...` and its signature of `m`, for the
+/// signature scheme called [id].
+Map<String, Object?> _signed(String id, int seedSize) {
+  final key = {'algorithm': id, 'seed': '42' * seedSize};
+  return {
+    ..._engine('signKeygen', key),
+    'signature': _engine('sign', {...key, 'message': 'm'})['signature'],
+  };
+}
+
+Future<void> main(List<String> a) async {
   final k32 = '00' * 32;
   final cases = <String, Map<String, Object?>>{
     'convert': {'input': 'hi', 'to': 'base58'},
@@ -74,7 +88,14 @@ void main(List<String> a) {
       'direction': 'decode'
     },
     'punycode': {'input': 'bücher.de', 'domain': true},
-    'unicode': {'input': 'é😀'},
+    'unicode': {'input': 'e\u0301😀'},
+    'pem': {
+      'input': '-----BEGIN X-----\nAAECAw==\n-----END X-----\n',
+    },
+    'pem_2': {
+      'input': '-----BEGIN X-----\nAAECAw==\n-----END X-----\n' * 2,
+    },
+    'pem_e': {'direction': 'encode', 'label': 'X', 'input': '00010203'},
     'bech32': {'input': k32, 'hrp': 'npub'},
     'bech32_d': {
       'direction': 'decode',
@@ -123,6 +144,13 @@ void main(List<String> a) {
       'keyFormat': 'hex',
       'message': 'm'
     },
+    'mac_cmac': {
+      'algorithm': 'aes-cmac',
+      'key': k32,
+      'keyFormat': 'hex',
+      'message': 'm',
+      'bits': 96
+    },
     'argon2Hash': {'password': 'pw', 'preset': 'test'},
     'argon2Hash_s': {'password': 'pw', 'salt': 'saltsalt', 'preset': 'test'},
     'argon2Verify': {
@@ -163,7 +191,71 @@ void main(List<String> a) {
       'seed': '42' * 64,
       'ciphertext': mlkemCiphertext
     },
-    for (final al in aeadAlgorithms.keys) ...{
+    for (final k in kemSchemes.keys)
+      'mlkem_k_$k': {
+        'mode': 'keygen',
+        'algorithm': k,
+        'seed': '42' * kemSchemes[k]!.kem.seedSize
+      },
+    for (final k in keyWraps.keys) ...{
+      'kw_$k': {'algorithm': k, 'key': k32, 'input': '42' * 16},
+      'kwu_$k': {
+        'algorithm': k,
+        'key': k32,
+        'direction': 'unwrap',
+        'input': _engine('keyWrap',
+            {'algorithm': k, 'key': k32, 'input': '42' * 16})['value']
+      },
+    },
+    'ff1': {'key': k32, 'input': '4111111111111111', 'tweak': 'a'},
+    'ff1_d': {
+      'key': k32,
+      'input': 'abcabcabcabcabc',
+      'alphabet': 'abc',
+      'direction': 'decrypt'
+    },
+    'agree': {},
+    'agree_m': {'algorithm': 'ecdh-p384', 'message': 'hi'},
+    for (final MapEntry(key: k, value: s) in agreementSchemes.entries) ...{
+      'agree_k_$k': {'algorithm': k, 'mode': 'keygen', 'seed': '42' * s.seed},
+      'agree_s_$k': {
+        'algorithm': k,
+        'mode': 'shared',
+        'privateKey': '42' * s.privateKey,
+        'publicKey': _engine('keyAgreement', {
+          'algorithm': k,
+          'mode': 'keygen',
+          'seed': '24' * s.seed
+        })['publicKey']
+      },
+    },
+    for (final MapEntry(key: k, value: s) in signatureSchemes.entries) ...{
+      'keys_$k': {'algorithm': k, 'seed': '42' * s.scheme.seedSize},
+      'sign_$k': {
+        'algorithm': k,
+        'seed': '42' * s.scheme.seedSize,
+        'message': 'm',
+        'deterministic': true
+      },
+      'signr_$k': {
+        'algorithm': k,
+        'privateKey': _signed(k, s.scheme.seedSize)['privateKey'],
+        'message': 'm',
+        if (s.context) 'context': 'c'
+      },
+      'verify_$k': {
+        'algorithm': k,
+        'message': 'm',
+        'publicKey': _signed(k, s.scheme.seedSize)['publicKey'],
+        'signature': _signed(k, s.scheme.seedSize)['signature']
+      },
+    },
+    'verify_no': {
+      'message': 'n',
+      'publicKey': _signed('ed25519', 32)['publicKey'],
+      'signature': _signed('ed25519', 32)['signature']
+    },
+    for (final MapEntry(key: al, value: x) in aeadAlgorithms.entries) ...{
       'enc_$al': {
         'algorithm': al,
         'key': k32,
@@ -174,7 +266,7 @@ void main(List<String> a) {
         'algorithm': al,
         'key': k32,
         'plaintext': 'hi',
-        'nonce': '00' * 12 + (al.startsWith('x') ? '00' * 12 : '')
+        'nonce': '00' * x.nonce
       },
     },
     for (final c in ['aes', 'blowfish', 'twofish'])
@@ -200,10 +292,14 @@ void main(List<String> a) {
     for (final c in streamCiphers.keys)
       'str_$c': {'cipher': c, 'key': k32, 'input': 'hi'},
   };
+  if (a.length > 1) cases.removeWhere((name, _) => !name.startsWith(a[1]));
   final dir = Directory(a.isEmpty ? 'build/snippets' : a[0]);
   final bin = Directory('${dir.path}/bin')..createSync(recursive: true);
   for (final f in bin.listSync()) {
     f.deleteSync();
+  }
+  for (final f in dir.listSync().whereType<Directory>()) {
+    if (f.path.endsWith('_files')) f.deleteSync(recursive: true);
   }
   final expected = <String, List<String>>{};
   var bad = 0;
@@ -224,15 +320,23 @@ void main(List<String> a) {
       return;
     }
     final file = name.replaceAll('-', '_');
-    // Long keys are read from files, as a person would save them.
+    // Long keys are read from files, as a person would save them. Each case
+    // has its own, as the programs run side by side.
+    final files = _filesOf(dir, file)..createSync();
     for (final f in _files.entries) {
       if (d.contains("File('${f.key}')")) {
-        File('${dir.path}/${f.key}').writeAsStringSync('${args[f.value]}');
+        File('${files.path}/${f.key}').writeAsStringSync('${args[f.value]}');
       }
     }
+    // hash_file reads its input from a file.
+    if (d.contains("File('input.bin')")) {
+      File('${files.path}/input.bin').writeAsBytesSync(List.filled(4096, 0xab));
+    }
     File('${bin.path}/$file.dart').writeAsStringSync('$d\n');
-    if (_prints.containsKey(name)) {
-      final p = _prints[name];
+    final p = _prints[name] ??
+        // A signature with fresh randomness: only the check is the same.
+        (op == 'verify' || name.startsWith('signr_') ? 'true' : null);
+    if (p != null || _prints.containsKey(name)) {
       expected[file] = p == null ? const [] : [p];
     } else {
       // Run again: what stays the same is the answer.
@@ -244,8 +348,6 @@ void main(List<String> a) {
       ];
     }
   });
-  // hash_file reads its input from a file, as a person would.
-  File('${dir.path}/input.bin').writeAsBytesSync(List.filled(4096, 0xab));
   final deps =
       RegExp(r'^  (cipherlib|convertlib|hashlib): .*$', multiLine: true)
           .allMatches(File('pubspec.yaml').readAsStringSync())
@@ -261,24 +363,47 @@ void main(List<String> a) {
     stderr.writeln(analyze.stdout);
     bad++;
   }
-  for (final e in expected.entries) {
-    final run = _sh(dir, ['run', 'bin/${e.key}.dart'], quiet: true);
-    final out = '${run.stdout}';
-    if (run.exitCode != 0) {
-      stderr.writeln('${e.key}: exit ${run.exitCode}\n${run.stderr}');
-      bad++;
-      continue;
-    }
-    if (e.value.isNotEmpty && !e.value.any(out.contains)) {
-      stderr.writeln('${e.key}: printed none of the engine values\n'
-          '  printed: ${out.trim().split('\n').take(3).join(' | ')}\n'
-          '  engine:  ${e.value.take(3).join(' | ')}');
-      bad++;
+  // Most of a program's time is spent compiling it, so run one per core.
+  final queue = expected.entries.iterator;
+  Future<void> worker() async {
+    while (queue.moveNext()) {
+      final e = queue.current;
+      if (!await _check(dir, e.key, e.value)) bad++;
     }
   }
+
+  await Future.wait(
+      [for (var i = 0; i < Platform.numberOfProcessors; i++) worker()]);
   stderr.writeln('${cases.length} cases, ${expected.length} programs, '
       '$bad failed');
   if (bad > 0) exitCode = 1;
+}
+
+/// The folder that the program called [name] reads its files from.
+Directory _filesOf(Directory dir, String name) =>
+    Directory('${dir.path}/${name}_files');
+
+/// Runs one program and looks for one of the [values] in its output.
+Future<bool> _check(Directory dir, String name, List<String> values) async {
+  final run = await Process.run(Platform.resolvedExecutable,
+      ['run', '${dir.absolute.path}/bin/$name.dart'],
+      workingDirectory: _filesOf(dir, name).path);
+  final out = '${run.stdout}';
+  String first(Iterable<String> lines) => lines
+      .take(3)
+      .map((x) => x.length > 80 ? '${x.substring(0, 80)}...' : x)
+      .join(' | ');
+  if (run.exitCode != 0) {
+    stderr.writeln('$name: exit ${run.exitCode}\n${run.stderr}');
+    return false;
+  }
+  if (values.isNotEmpty && !values.any(out.contains)) {
+    stderr.writeln('$name: printed none of the engine values\n'
+        '  printed: ${first(out.trim().split('\n'))}\n'
+        '  engine:  ${first(values)}');
+    return false;
+  }
+  return true;
 }
 
 String _op(String name) {
@@ -286,6 +411,10 @@ String _op(String name) {
   if (name.startsWith('blk')) return 'blockCipher';
   if (name.startsWith('str_')) return 'streamCipher';
   if (name.startsWith('uuid')) return 'uuid';
+  if (name.startsWith('kw')) return 'keyWrap';
+  if (name.startsWith('agree')) return 'keyAgreement';
+  if (name.startsWith('keys_')) return 'signKeygen';
+  if (name.startsWith('signr_')) return 'sign';
   return name.split('_').first;
 }
 
@@ -303,10 +432,10 @@ List<String> _leaves(Object? r, [String key = '']) {
   };
 }
 
-ProcessResult _sh(Directory dir, List<String> args, {bool quiet = false}) {
+ProcessResult _sh(Directory dir, List<String> args) {
   final r = Process.runSync(Platform.resolvedExecutable, args,
       workingDirectory: dir.path);
-  if (!quiet && r.exitCode != 0) {
+  if (r.exitCode != 0) {
     stderr.writeln('dart ${args.join(' ')}: ${r.stderr}');
   }
   return r;

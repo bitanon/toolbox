@@ -18,6 +18,7 @@
 // tag: HMAC turns any secure hash into one; BLAKE2 and BLAKE3 take a key
 // directly; Poly1305 is a one-time MAC, safe for a single message per key.
 
+import 'package:cipherlib/cipherlib.dart' show AES;
 import 'package:hashlib/hashlib.dart';
 
 import '../args.dart';
@@ -385,8 +386,18 @@ Map<String, Object?> hmac(Args a) {
   };
 }
 
+/// The MACs of `mac`, by id: name, key sizes and output sizes in bytes.
+const macAlgorithms = {
+  'blake3': (name: 'BLAKE3', keySizes: [32], maxBits: 8192),
+  'blake2b': (name: 'BLAKE2b', keySizes: null, maxBits: 512),
+  'blake2s': (name: 'BLAKE2s', keySizes: null, maxBits: 256),
+  'aes-cmac': (name: 'AES-CMAC', keySizes: [16, 24, 32], maxBits: 128),
+  'poly1305': (name: 'Poly1305', keySizes: [32], maxBits: 128),
+};
+
 /// `mac`: the MACs that take a key directly: keyed BLAKE2b and BLAKE2s
-/// (RFC 7693), keyed BLAKE3, and Poly1305 (RFC 8439).
+/// (RFC 7693), keyed BLAKE3, Poly1305 (RFC 8439), and AES-CMAC (RFC 4493),
+/// which is in cipherlib.
 Map<String, Object?> mac(Args a) {
   final variant = a.choice('algorithm', a.choice('variant', 'blake2b'));
   final keyFormat = a.format('keyFormat', 'text');
@@ -394,11 +405,12 @@ Map<String, Object?> mac(Args a) {
   final key = a.bytes('key', 'keyFormat');
   final message = a.bytes('message', 'messageFormat');
   final format = a.format('outputFormat', 'hex');
-  final s = Snippet()..use('hashlib');
+  final s = Snippet()..use(variant == 'aes-cmac' ? 'cipherlib' : 'hashlib');
   s.add('final key = ${bytesExpr(s, a.str('key'), keyFormat)};');
   s.add('final message = ${bytesExpr(s, a.str('message'), messageFormat)};');
   final String name;
   final HashDigest tag;
+  var dispose = 'mac.dispose();';
   String? note;
   switch (variant) {
     case 'blake2b':
@@ -448,12 +460,29 @@ Map<String, Object?> mac(Args a) {
           'key. AEADs such as ChaCha20-Poly1305 derive a fresh key for '
           'every message.';
       s.add('final mac = poly1305.by(key); // one message per key!');
+    case 'aes-cmac':
+      if (!const [16, 24, 32].contains(key.length)) {
+        throw ToolError('An AES-CMAC key is 16, 24 or 32 bytes. '
+            'This one is ${key.length} bytes.');
+      }
+      final bits = a.integer('bits', 128, min: 32, max: 128);
+      if (bits % 8 != 0) {
+        throw const ToolError('The length must be a multiple of 8 bits.');
+      }
+      final aes = AES(key);
+      tag = aes.cmac(tagSize: bits >>> 3).convert(message);
+      aes.dispose();
+      name = bits == 128 ? 'AES-CMAC' : 'AES-CMAC-$bits';
+      s.add('final aes = AES(key);');
+      s.add('final mac = aes.cmac(${bits == 128 ? '' : 'tagSize: '
+          '${bits >>> 3}'});');
+      dispose = 'aes.dispose(); // zeroes the key schedule';
     default:
       throw ToolError('Unknown MAC "$variant". Choose one of: '
-          'blake2b, blake2s, blake3, poly1305.');
+          '${macAlgorithms.keys.join(', ')}.');
   }
   s.add('print(${digestExpr('mac.convert(message)', format)});');
-  s.add('mac.dispose();');
+  s.add(dispose);
   return {
     'name': name,
     'value': encodeFormat(tag.bytes, format),

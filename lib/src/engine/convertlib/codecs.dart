@@ -112,19 +112,28 @@ Map<String, Object?> unicode(Args a) {
         };
       }(),
   ];
+  final nfc = toNfc(input);
   final s = Snippet()..use('convertlib');
-  s.add(
-      'const text = ${lit(input.length > 40 ? input.substring(0, 40) : input)};');
+  if (input.length <= longData) {
+    s.add('const text = ${lit(input)};');
+  } else {
+    s.use('dart:io');
+    s.add("final text = File('input.txt').readAsStringSync();");
+  }
   s.add('print(text.runes.length); // code points');
   s.add('print(toUtf8(text).length); // UTF-8 bytes');
   s.add('print(toHex(toUtf16(text))); // UTF-16, big-endian');
   s.add('print(toHex(toUtf32(text, littleEndian: true)));');
+  s.add('print(toNfc(text) == text); // in Normalization Form C?');
   return {
     'codePoints': runes.length,
     'utf16Units': input.length,
     'utf8Bytes': toUtf8(input).length,
     'utf16Bytes': input.length * 2,
     'utf32Bytes': runes.length * 4,
+    'isNfc': nfc == input,
+    if (nfc != input) 'nfc': nfc,
+    if (nfc != input) 'nfcCodePoints': nfc.runes.length,
     'characters': chars,
     'truncated': runes.length > limit,
     'dart': '$s',
