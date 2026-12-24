@@ -86,7 +86,7 @@ Future<int> runCli(Host host) async {
     }
     if (bytes != null) {
       final format = tool.dataFormat;
-      if (format != null && !values.containsKey(format)) {
+      if (format != null && tool.takesRawBytes(values)) {
         // Raw bytes go in as hex, so binary files work.
         values[data] = toHex(bytes);
         values[format] = 'hex';
@@ -101,7 +101,9 @@ Future<int> runCli(Host host) async {
         // A single trailing newline comes from `echo` or an editor, not
         // from the user; keep it when the bytes are passed as text with an
         // explicit format, where it may matter.
-        if (format == null) text = _chompNewline(text);
+        if (format == null || !values.containsKey(format)) {
+          text = _chompNewline(text);
+        }
         values[data] = text;
       }
     }
@@ -465,7 +467,8 @@ String toolHelp(Tool tool) {
           'standard input.');
     if (tool.dataFormat != null) {
       b.writeln('File and standard input bytes are read as is, unless you '
-          'set ${tool.param(tool.dataFormat!)!.flag}.');
+          'set ${tool.param(tool.dataFormat!)!.flag}'
+          '${tool.textDirection == null ? '' : ' or ${tool.textDirection}'}.');
     }
   }
   b

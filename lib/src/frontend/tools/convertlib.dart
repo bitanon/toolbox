@@ -89,6 +89,7 @@ final List<Tool> convertlibTools = [
         'Bech32 string and check its checksum.',
     data: 'input',
     dataFormat: 'inputFormat',
+    textDirection: 'decode',
     params: [
       const Param('input', 'string',
           'The bytes to encode, or the Bech32 string to decode.',
@@ -135,6 +136,7 @@ final List<Tool> convertlibTools = [
         'or decode multibase text in whatever base it names.',
     data: 'input',
     dataFormat: 'inputFormat',
+    textDirection: 'decode',
     params: [
       const Param('input', 'string', 'The bytes, or the multibase text.',
           required: true),

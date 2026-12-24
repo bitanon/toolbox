@@ -77,6 +77,11 @@ class Tool {
   /// are passed as hex through it, unless the user picked a format.
   final String? dataFormat;
 
+  /// The `direction` in which [data] is text that names its own encoding,
+  /// such as a Bech32 string to decode: a file or standard input is then
+  /// read as text, not as raw bytes.
+  final String? textDirection;
+
   /// Values this front end sends when the user leaves a parameter out, where
   /// they differ from the engine's (which suit the web page).
   final Map<String, Object?> defaults;
@@ -97,6 +102,7 @@ class Tool {
     required this.params,
     this.data,
     this.dataFormat,
+    this.textDirection,
     this.defaults = const {},
     this.idempotent = true,
     required this.library,
@@ -104,6 +110,17 @@ class Tool {
 
   /// The library's page, to learn more.
   String get learnMore => 'https://bitanon.dev/$library/';
+
+  /// Whether raw bytes from a file or standard input go in as they are,
+  /// given the other [values]. Otherwise they are read as text.
+  bool takesRawBytes(Map<String, Object?> values) =>
+      dataFormat != null &&
+      !values.containsKey(dataFormat) &&
+      (textDirection == null ||
+          textDirection !=
+              (values['direction'] ??
+                  defaults['direction'] ??
+                  param('direction')?.defaultValue));
 
   Param? param(String name) {
     for (final p in params) {
