@@ -115,6 +115,20 @@ void main() {
       expect(out, 'bcher-kva\n');
     });
 
+    test('text to decode is read as text, bytes to encode as bytes', () async {
+      const address = 'npub1qrlsx8f9n9';
+      final files = {
+        'a.bin': [0, 0xff],
+      };
+      final (_, out, _) =
+          await cli(['bech32', '--file', 'a.bin'], files: files);
+      expect(out, '$address\n');
+      final (code, back, _) =
+          await cli(['bech32', '--direction', 'decode'], stdin: '$address\n');
+      expect(code, 0);
+      expect(back, contains('00ff'));
+    });
+
     test('HMAC with flags', () async {
       final (_, out, _) = await cli([
         'hmac', 'what do ya want for nothing?', '--key', 'Jefe', //
