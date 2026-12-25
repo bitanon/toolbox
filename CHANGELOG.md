@@ -1,4 +1,4 @@
-# _next_
+# 0.3.0
 
 - On cipherlib 0.11, hashlib 4.2.5 and convertlib 4.4.4. A weekly CI job fails when `pubspec.yaml` holds a newer library back, as it did with cipherlib 0.11.
 - `sign-keygen`, `sign` and `verify`: Ed25519, Ed25519ph, ECDSA P-384 (as `r` then `s`, or DER) and the post-quantum ML-DSA-44, 65 and 87, with a context where the scheme takes one.

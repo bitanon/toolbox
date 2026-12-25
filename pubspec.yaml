@@ -6,7 +6,7 @@ description: >-
 repository: https://github.com/bitanon/toolbox
 homepage: https://bitanon.dev/toolbox/
 publish_to: none
-version: 0.2.0
+version: 0.3.0
 
 environment:
   sdk: ^3.6.0
