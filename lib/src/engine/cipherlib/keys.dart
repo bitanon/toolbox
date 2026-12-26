@@ -94,3 +94,20 @@ Map<String, Object?> sealWith(
     'opened': opened,
   };
 }
+
+/// Dart for a PEM text: read from [file], as a program should keep its keys,
+/// unless it is short.
+String pemExpr(Snippet s, String pem, String file) {
+  if (pem.length <= 400) return lit(pem);
+  s.use('dart:io');
+  return "File('$file').readAsStringSync()";
+}
+
+/// The block of [text] whose label ends with [label], from a file that may
+/// hold others too, such as both keys of a pair. The whole text when there
+/// is none, for the reader to refuse.
+String pemBlock(String text, String label) {
+  final block =
+      RegExp('-----BEGIN ([A-Z0-9 ]*$label)-----[\\s\\S]*?-----END \\1-----');
+  return block.firstMatch(text)?[0] ?? text.trim();
+}

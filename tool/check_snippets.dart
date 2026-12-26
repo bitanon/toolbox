@@ -32,6 +32,12 @@ const _prints = {
   'agree': 'true',
   'agree_m': 'true',
   'verify_no': 'false',
+  'hpke': 'hello Bob',
+  'hpke_psk': 'hi',
+  'rsaKeygen': 'BEGIN PRIVATE KEY',
+  'rsaEncrypt': null,
+  'rsaEncrypt_l': null,
+  'vrf_no': 'not valid',
   'unicode': 'false', // the text is not in NFC
   'formats': null,
 };
@@ -44,6 +50,8 @@ const _files = {
   'sk.hex': 'privateKey',
   'pk.hex': 'publicKey',
   'sig.hex': 'signature',
+  'sk.pem': 'privateKey',
+  'pk.pem': 'publicKey',
 };
 
 /// Fields that describe a result rather than hold it.
@@ -53,9 +61,19 @@ const _described = {
   'base', 'sizes', 'bits', 'bytes', 'level', 'version', 'memory',
 };
 
-/// The answer of one operation.
-Map<String, Object?> _engine(String op, Map<String, Object?> args) =>
-    jsonDecode(runJson(op, jsonEncode(args))) as Map<String, Object?>;
+final _answers = <String, String>{};
+
+/// The answer of one operation, computed once for the same arguments.
+Map<String, Object?> _engine(String op, Map<String, Object?> args) {
+  final json = jsonEncode(args);
+  return jsonDecode(_answers['$op $json'] ??= runJson(op, json))
+      as Map<String, Object?>;
+}
+
+/// Whether to sign with the scheme called [id]. The sets of SLH-DSA differ
+/// only in the constructor, which the key generation case checks, and most
+/// take up to a minute to sign outside a compiled program.
+bool _signs(String id) => !id.startsWith('slh-dsa') || id.endsWith('128f');
 
 /// An ML-KEM-512 encapsulation key and a ciphertext to it, from the seed
 /// `42` * 64, made with the engine itself.
@@ -72,6 +90,42 @@ Map<String, Object?> _signed(String id, int seedSize) {
   return {
     ..._engine('signKeygen', key),
     'signature': _engine('sign', {...key, 'message': 'm'})['signature'],
+  };
+}
+
+/// An RSA key pair, new for each run.
+final rsa = _engine('rsaKeygen', {'bits': 2048});
+
+/// HPKE with the key pair of the seed `42...`, and a message sealed to it.
+Map<String, Object?> _sealed(String kem) {
+  final keys =
+      _engine('hpke', {'mode': 'keygen', 'kem': kem, 'seed': '42' * 66});
+  return {
+    ...keys,
+    ..._engine('hpke', {
+      'mode': 'seal',
+      'kem': kem,
+      'publicKey': keys['publicKey'],
+      'message': 'hi',
+      'info': 'i',
+    }),
+  };
+}
+
+/// The key pair of [suite] from the seed `42...`, with a proof of `x`.
+Map<String, Object?> _proof(String suite, int seedSize) {
+  final keys = _engine('vrf', {
+    'mode': 'keygen',
+    'algorithm': suite,
+    'seed': '42' * seedSize,
+  });
+  return {
+    ...keys,
+    ..._engine('vrf', {
+      'algorithm': suite,
+      'privateKey': keys['privateKey'],
+      'input': 'x',
+    }),
   };
 }
 
@@ -197,6 +251,102 @@ Future<void> main(List<String> a) async {
         'algorithm': k,
         'seed': '42' * kemSchemes[k]!.kem.seedSize
       },
+    'mlkem_f': {'algorithm': 'frodokem-640-shake', 'message': 'hi'},
+    'hpke': {},
+    'hpke_psk': {
+      'message': 'hi',
+      'psk': '42' * 32,
+      'pskId': 'key 1',
+      'aad': 'a',
+      'aead': 'aes-256-gcm',
+      'kdf': 'sha512',
+    },
+    for (final k in hpkeKems.keys) ...{
+      'hpke_k_$k': {'mode': 'keygen', 'kem': k, 'seed': '42' * 66},
+      'hpke_o_$k': {
+        'mode': 'open',
+        'kem': k,
+        'privateKey': _sealed(k)['privateKey'],
+        for (final sealed in [_sealed(k)]) ...{
+          'enc': sealed['enc'],
+          'ciphertext': sealed['ciphertext'],
+        },
+        'info': 'i',
+      },
+    },
+    for (final MapEntry(key: k, value: v) in vrfSuites.entries) ...{
+      'vrf_k_$k': {
+        'mode': 'keygen',
+        'algorithm': k,
+        'seed': '42' * v.$1.seedSize,
+      },
+      'vrf_p_$k': {
+        'algorithm': k,
+        'privateKey': _proof(k, v.$1.seedSize)['privateKey'],
+        'input': 'x',
+      },
+      'vrf_v_$k': {
+        'mode': 'verify',
+        'algorithm': k,
+        'publicKey': _proof(k, v.$1.seedSize)['publicKey'],
+        'proof': _proof(k, v.$1.seedSize)['proof'],
+        'input': 'x',
+      },
+    },
+    'vrf_no': {
+      'mode': 'verify',
+      'publicKey': _proof('edwards25519-ell2', 32)['publicKey'],
+      'proof': _proof('edwards25519-ell2', 32)['proof'],
+      'input': 'y',
+    },
+    'keyPem_e': {
+      'direction': 'encode',
+      'algorithm': 'p256',
+      'kind': 'private',
+      'sec1': true,
+      'input': '42' * 32,
+    },
+    'keyPem_d': {
+      'input': _engine('keyPem', {
+        'direction': 'encode',
+        'algorithm': 'ed25519',
+        'kind': 'private',
+        'input': '42' * 32,
+      })['value'],
+    },
+    'rsaKeygen': {'bits': 2048},
+    for (final k in rsaSignatures.keys) ...{
+      'rsaSign_$k': {
+        'scheme': k,
+        'privateKey': rsa['privateKey'],
+        'message': 'm',
+        'hash': 'sha512',
+      },
+      'rsaVerify_$k': {
+        'scheme': k,
+        'publicKey': rsa['publicKey'],
+        'message': 'm',
+        'signature': _engine('rsaSign', {
+          'scheme': k,
+          'privateKey': rsa['privateKey'],
+          'message': 'm',
+        })['signature'],
+      },
+    },
+    'rsaEncrypt': {'publicKey': rsa['publicKey'], 'plaintext': 'hi'},
+    'rsaEncrypt_l': {
+      'publicKey': rsa['publicKey'],
+      'plaintext': 'hi',
+      'label': 'l',
+      'mgf1Hash': 'sha1',
+    },
+    'rsaDecrypt': {
+      'privateKey': rsa['privateKey'],
+      'ciphertext': _engine('rsaEncrypt', {
+        'publicKey': rsa['publicKey'],
+        'plaintext': 'hello',
+      })['ciphertext'],
+    },
     for (final k in keyWraps.keys) ...{
       'kw_$k': {'algorithm': k, 'key': k32, 'input': '42' * 16},
       'kwu_$k': {
@@ -221,7 +371,11 @@ Future<void> main(List<String> a) async {
       'agree_s_$k': {
         'algorithm': k,
         'mode': 'shared',
-        'privateKey': '42' * s.privateKey,
+        'privateKey': _engine('keyAgreement', {
+          'algorithm': k,
+          'mode': 'keygen',
+          'seed': '42' * s.seed
+        })['privateKey'],
         'publicKey': _engine('keyAgreement', {
           'algorithm': k,
           'mode': 'keygen',
@@ -229,27 +383,29 @@ Future<void> main(List<String> a) async {
         })['publicKey']
       },
     },
-    for (final MapEntry(key: k, value: s) in signatureSchemes.entries) ...{
+    for (final MapEntry(key: k, value: s) in signatureSchemes.entries)
       'keys_$k': {'algorithm': k, 'seed': '42' * s.scheme.seedSize},
-      'sign_$k': {
-        'algorithm': k,
-        'seed': '42' * s.scheme.seedSize,
-        'message': 'm',
-        'deterministic': true
+    for (final MapEntry(key: k, value: s) in signatureSchemes.entries)
+      if (_signs(k)) ...{
+        'sign_$k': {
+          'algorithm': k,
+          'seed': '42' * s.scheme.seedSize,
+          'message': 'm',
+          'deterministic': true
+        },
+        'signr_$k': {
+          'algorithm': k,
+          'privateKey': _signed(k, s.scheme.seedSize)['privateKey'],
+          'message': 'm',
+          if (s.context) 'context': 'c'
+        },
+        'verify_$k': {
+          'algorithm': k,
+          'message': 'm',
+          'publicKey': _signed(k, s.scheme.seedSize)['publicKey'],
+          'signature': _signed(k, s.scheme.seedSize)['signature']
+        },
       },
-      'signr_$k': {
-        'algorithm': k,
-        'privateKey': _signed(k, s.scheme.seedSize)['privateKey'],
-        'message': 'm',
-        if (s.context) 'context': 'c'
-      },
-      'verify_$k': {
-        'algorithm': k,
-        'message': 'm',
-        'publicKey': _signed(k, s.scheme.seedSize)['publicKey'],
-        'signature': _signed(k, s.scheme.seedSize)['signature']
-      },
-    },
     'verify_no': {
       'message': 'n',
       'publicKey': _signed('ed25519', 32)['publicKey'],
@@ -335,7 +491,12 @@ Future<void> main(List<String> a) async {
     File('${bin.path}/$file.dart').writeAsStringSync('$d\n');
     final p = _prints[name] ??
         // A signature with fresh randomness: only the check is the same.
-        (op == 'verify' || name.startsWith('signr_') ? 'true' : null);
+        (op == 'verify' ||
+                op == 'rsaSign' ||
+                op == 'rsaVerify' ||
+                name.startsWith('signr_')
+            ? 'true'
+            : null);
     if (p != null || _prints.containsKey(name)) {
       expected[file] = p == null ? const [] : [p];
     } else {

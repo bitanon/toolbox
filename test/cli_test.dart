@@ -84,6 +84,17 @@ void main() {
           'edeaaff3f1774ad2888673770c6d64097e391bc362d7d6fb34982ddf0efd18cb');
     });
 
+    test('standard input is the message only in the modes that take one',
+        () async {
+      final (_, sealed, _) = await cli(['hpke', '--json'], stdin: 'hi');
+      // Read as raw bytes, so shown in hex.
+      expect((jsonDecode(sealed) as Map)['opened'], '6869');
+      final (code, keys, _) =
+          await cli(['hpke', '--mode', 'keygen', '--json'], stdin: 'hi');
+      expect(code, 0);
+      expect(jsonDecode(keys), contains('publicKey'));
+    });
+
     test('binary files are read as bytes', () async {
       final (_, out, _) = await cli([
         'hash',
@@ -257,6 +268,16 @@ void main() {
       expect((await cli(['help', 'hash'])).$2, contains('sha3-256'));
     });
 
+    test('every tool is in one group, and help lists them by group', () async {
+      final grouped = [for (final g in toolGroups.values) ...g];
+      expect(grouped.toSet(), hasLength(grouped.length));
+      expect(grouped, unorderedEquals([for (final t in tools) t.name]));
+      final (_, help, _) = await cli([]);
+      for (final MapEntry(key: group, value: names) in toolGroups.entries) {
+        expect(help, contains('\n$group:\n  ${names.first} '));
+      }
+      expect(help, isNot(contains('More:')));
+    });
     test('every tool has help', () async {
       for (final t in tools) {
         final (code, out, _) = await cli([t.name, '--help']);
@@ -275,10 +296,15 @@ void main() {
       }
     });
 
-    test('data parameters exist and are required', () {
+    test('data parameters exist, and are required unless a mode takes none',
+        () {
       for (final t in tools) {
         if (t.data == null) continue;
-        expect(t.param(t.data!)?.required, isTrue, reason: t.name);
+        final modes = t.dataModes;
+        expect(t.param(t.data!)?.required, modes == null, reason: t.name);
+        for (final m in modes ?? const <String>[]) {
+          expect(t.param('mode')!.choices, contains(m), reason: t.name);
+        }
         if (t.dataFormat != null) {
           expect(t.param(t.dataFormat!), isNotNull, reason: t.name);
         }

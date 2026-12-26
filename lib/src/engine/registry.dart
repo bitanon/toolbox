@@ -12,10 +12,14 @@ import 'cipherlib/aead.dart';
 import 'cipherlib/agreement.dart';
 import 'cipherlib/block.dart';
 import 'cipherlib/ff1.dart';
+import 'cipherlib/hpke.dart';
+import 'cipherlib/keypem.dart';
 import 'cipherlib/keywrap.dart';
 import 'cipherlib/mlkem.dart';
+import 'cipherlib/rsa.dart';
 import 'cipherlib/signature.dart';
 import 'cipherlib/stream.dart';
+import 'cipherlib/vrf.dart';
 import 'convertlib/codecs.dart';
 import 'convertlib/pem.dart';
 import 'hashlib/hashes.dart';
@@ -75,4 +79,12 @@ final Map<String, Operation> operations = {
   'verify': (library: 'cipherlib', run: verifySignature),
   'keyAgreement': (library: 'cipherlib', run: keyAgreement),
   'mlkem': (library: 'cipherlib', run: mlkem),
+  'hpke': (library: 'cipherlib', run: hpkeOp),
+  'rsaKeygen': (library: 'cipherlib', run: rsaKeygen),
+  'rsaSign': (library: 'cipherlib', run: rsaSign),
+  'rsaVerify': (library: 'cipherlib', run: rsaVerify),
+  'rsaEncrypt': (library: 'cipherlib', run: rsaEncrypt),
+  'rsaDecrypt': (library: 'cipherlib', run: rsaDecrypt),
+  'vrf': (library: 'cipherlib', run: vrf),
+  'keyPem': (library: 'cipherlib', run: keyPem),
 };

@@ -453,8 +453,10 @@ void main() {
       expect(
           error('mlkem', {'mode': 'encaps', 'encapsulationKey': '00' * 10}),
           'The encapsulation key is 10 bytes. It must be 800 (ML-KEM-512), '
-          '1184 (ML-KEM-768), 1568 (ML-KEM-1024), 1216 (X-Wing) or 1665 '
-          '(MLKEM1024-P384).');
+          '1184 (ML-KEM-768), 1568 (ML-KEM-1024), 1216 (X-Wing), 1665 '
+          '(MLKEM1024-P384), 9616 (FrodoKEM-640-AES, FrodoKEM-640-SHAKE), '
+          '15632 (FrodoKEM-976-AES, FrodoKEM-976-SHAKE) or 21520 '
+          '(FrodoKEM-1344-AES, FrodoKEM-1344-SHAKE).');
       expect(error('mlkem', {'mode': 'decaps', 'ciphertext': ''}),
           'Enter the ciphertext.');
       expect(
