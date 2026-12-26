@@ -36,6 +36,24 @@ jobs:
       - run: mkdir -p build && dart compile exe bin/bitanon.dart -o build/bitanon
       - run: node tool/check_cli.mjs build/bitanon
 
+  # The release builds for Windows too, where a command line is shorter.
+  windows:
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub upgrade
+      - run: mkdir -p build
+        shell: bash
+      - run: dart compile exe bin/bitanon.dart -o build/bitanon.exe
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tool/check_cli.mjs build/bitanon.exe
+
   # Every result's `dart` program must compile against the published
   # libraries, run, and print the engine's answer.
   snippets:

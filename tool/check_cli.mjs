@@ -4,11 +4,11 @@
 //
 //   node tool/check_cli.mjs build/bitanon
 
-import { execFile, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { promisify } from 'node:util';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 
 const [cmd, ...pre] = process.argv.slice(2);
 if (!cmd) {
@@ -27,24 +27,43 @@ const bin = path.join(dir, 'abc.bin');
 writeFileSync(bin, Buffer.from([0x61, 0x62, 0x63]));
 
 // Signs and verifies with every scheme, here because the slow SLH-DSA sets
-// are fast enough only in a compiled program. One command per core at a time.
-const exec = promisify(execFile);
-const json = async (...args) => {
-  // `verify` answers no with exit code 1, and the JSON all the same.
-  const { stdout } = await exec(cmd, [...pre, ...args, '--json'], { maxBuffer: 1 << 24 }).catch((e) => e);
-  return JSON.parse(stdout);
+// are fast enough only in a compiled program. One MCP server per core: the
+// longest signatures do not fit on a command line in Windows.
+const server = () => {
+  const child = spawn(cmd, [...pre, 'mcp'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  let id = 0;
+  const request = async (method, params) => {
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) + '\n');
+    const { value, done } = await lines.next();
+    if (done) throw new Error('bitanon mcp ended early');
+    const r = JSON.parse(value);
+    if (r.error || r.result.isError) throw new Error(value.slice(0, 500));
+    return r.result;
+  };
+  return {
+    start: () => request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } }),
+    list: async () => (await request('tools/list')).tools,
+    call: async (name, args) => (await request('tools/call', { name, arguments: args })).structuredContent,
+    end: () => child.stdin.end(),
+  };
 };
-const schemes = JSON.parse(run(['mcp'], JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n').out)
-  .result.tools.find((t) => t.name === 'sign').inputSchema.properties.algorithm.enum;
+const first = server();
+await first.start();
+const schemes = (await first.list()).find((t) => t.name === 'sign').inputSchema.properties.algorithm.enum;
+first.end();
 const badSchemes = [];
 const queue = [...schemes];
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
-  for (let a; (a = queue.shift()); ) {
-    const { seed } = await json('sign-keygen', '--algorithm', a);
-    const { signature, publicKey } = await json('sign', 'm', '--algorithm', a, '--seed', seed);
-    const check = async (m) => (await json('verify', m, '--algorithm', a, '--public-key', publicKey, '--signature', signature)).match;
-    if ((await check('m')) !== true || (await check('n')) !== false) badSchemes.push(a);
+  const s = server();
+  await s.start();
+  for (let algorithm; (algorithm = queue.shift()); ) {
+    const { seed } = await s.call('sign-keygen', { algorithm });
+    const { signature, publicKey } = await s.call('sign', { algorithm, message: 'm', seed });
+    const check = async (message) => (await s.call('verify', { algorithm, message, publicKey, signature })).match;
+    if ((await check('m')) !== true || (await check('n')) !== false) badSchemes.push(algorithm);
   }
+  s.end();
 }));
 
 const sha256Abc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
