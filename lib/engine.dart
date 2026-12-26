@@ -25,10 +25,16 @@ export 'src/engine/cipherlib/agreement.dart'
     show agreementModes, agreementSchemes;
 export 'src/engine/cipherlib/block.dart'
     show allBlockModes, blockModes, paddingNames;
+export 'src/engine/cipherlib/hpke.dart'
+    show hpkeAeads, hpkeKdfs, hpkeKems, hpkeModes;
+export 'src/engine/cipherlib/keypem.dart' show keyFileNames;
 export 'src/engine/cipherlib/keywrap.dart' show keyWraps;
 export 'src/engine/cipherlib/mlkem.dart' show kemSchemes, mlkemModes;
-export 'src/engine/cipherlib/signature.dart' show signatureSchemes;
+export 'src/engine/cipherlib/rsa.dart' show rsaHashes, rsaSignatures;
+export 'src/engine/cipherlib/signature.dart'
+    show signatureSchemes, verifyOnlySchemes;
 export 'src/engine/cipherlib/stream.dart' show streamCiphers;
+export 'src/engine/cipherlib/vrf.dart' show vrfModes, vrfSuites;
 export 'src/engine/formats.dart' show byteFormats, formatAliases, formatIds;
 export 'src/engine/hashlib/hashes.dart'
     show hashAlgorithms, hashKinds, macAlgorithms, macHashIds;

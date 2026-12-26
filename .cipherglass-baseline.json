@@ -2,14 +2,26 @@
   "tool": "cipherglass",
   "accepted": [
     {
-      "id": "0d8d0f4b5750aa64",
+      "id": "2168949625896ff2",
       "algorithm": "ECDH P-384",
+      "use": "key exchange",
+      "file": "lib/src/engine/cipherlib/agreement.dart"
+    },
+    {
+      "id": "4fa30a05006f944e",
+      "algorithm": "ECDH P-521",
       "use": "key exchange",
       "file": "lib/src/engine/cipherlib/agreement.dart"
     },
     {
       "id": "dcf38453ddfa440b",
       "algorithm": "X25519",
+      "use": "key exchange",
+      "file": "lib/src/engine/cipherlib/agreement.dart"
+    },
+    {
+      "id": "f823d658caf46371",
+      "algorithm": "ECDH P-256",
       "use": "key exchange",
       "file": "lib/src/engine/cipherlib/agreement.dart"
     },
@@ -44,8 +56,56 @@
       "file": "lib/src/engine/cipherlib/block.dart"
     },
     {
+      "id": "252a34db6ddc08b4",
+      "algorithm": "ECDSA P-256",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/keypem.dart"
+    },
+    {
+      "id": "771fac09f76ecfb0",
+      "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/keypem.dart"
+    },
+    {
+      "id": "a4cb06fafe2ae7d2",
+      "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/keypem.dart"
+    },
+    {
+      "id": "ad56d75766d7faca",
+      "algorithm": "X25519",
+      "use": "key exchange",
+      "file": "lib/src/engine/cipherlib/keypem.dart"
+    },
+    {
+      "id": "c63e77cb734bdf83",
+      "algorithm": "ECDSA P-521",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/keypem.dart"
+    },
+    {
+      "id": "753c05ba0dfc29de",
+      "algorithm": "SHA-1",
+      "use": "hashing",
+      "file": "lib/src/engine/cipherlib/rsa.dart"
+    },
+    {
+      "id": "08c5c24f843f7af6",
+      "algorithm": "ECDSA P-256",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
       "id": "16a641f728df955f",
       "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "261847d1da57f516",
+      "algorithm": "ECDSA P-521",
       "use": "signatures",
       "file": "lib/src/engine/cipherlib/signature.dart"
     },
@@ -62,8 +122,26 @@
       "file": "lib/src/engine/cipherlib/signature.dart"
     },
     {
+      "id": "63202d665f03ecdd",
+      "algorithm": "ECDSA P-256",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
       "id": "6b892e8b352724d0",
       "algorithm": "Ed25519",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "8ae439590de2d94a",
+      "algorithm": "ECDSA P-256",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "8c0a404d862b0ab6",
+      "algorithm": "ECDSA P-256",
       "use": "signatures",
       "file": "lib/src/engine/cipherlib/signature.dart"
     },
@@ -74,14 +152,32 @@
       "file": "lib/src/engine/cipherlib/signature.dart"
     },
     {
+      "id": "9e8250e213182833",
+      "algorithm": "ECDSA P-521",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
       "id": "a34293adf1f9f2dc",
       "algorithm": "Ed25519",
       "use": "signatures",
       "file": "lib/src/engine/cipherlib/signature.dart"
     },
     {
+      "id": "a50dad492727dd3a",
+      "algorithm": "ECDSA P-521",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
       "id": "ad547873f04bb92d",
       "algorithm": "ECDSA P-384",
+      "use": "signatures",
+      "file": "lib/src/engine/cipherlib/signature.dart"
+    },
+    {
+      "id": "d1085ee61102af1e",
+      "algorithm": "ECDSA P-521",
       "use": "signatures",
       "file": "lib/src/engine/cipherlib/signature.dart"
     },

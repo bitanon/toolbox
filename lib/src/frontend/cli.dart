@@ -77,7 +77,7 @@ Future<int> runCli(Host host) async {
         host.writeErr('bitanon: ${e.message}\n');
         return 1;
       }
-    } else if (!host.stdinIsTerminal && tool.param(data)!.required) {
+    } else if (!host.stdinIsTerminal && tool.readsStdin(values)) {
       final builder = BytesBuilder(copy: false);
       await for (final chunk in host.stdin) {
         builder.add(chunk);
@@ -338,6 +338,7 @@ String render(
         'nonce': r['nonce'],
       });
     case 'aeadDecrypt':
+    case 'rsaDecrypt':
       b.writeln(r['text'] ?? r['hex']);
     case 'blockCipher':
     case 'streamCipher':
@@ -421,8 +422,36 @@ String render(
     case 'sign':
       lines({'signature': r['signature'], 'publicKey': r['publicKey']});
     case 'verify':
+    case 'rsaVerify':
       b.writeln(r['match'] == true ? 'valid' : 'not valid');
       if (r['note'] != null) b.writeln(r['note']);
+    case 'rsaKeygen':
+      b
+        ..write(r['privateKey'])
+        ..write(r['publicKey']);
+    case 'rsaSign':
+      b.writeln(r['signature']);
+    case 'rsaEncrypt':
+      b.writeln(r['ciphertext']);
+    case 'keyPem':
+      if (r['value'] case final String pem) {
+        b.write(pem);
+      } else {
+        lines(r);
+      }
+    case 'hpke':
+      if (args['mode'] == 'open') {
+        b.writeln(r['text'] ?? r['hex']);
+      } else {
+        lines(r);
+      }
+    case 'vrf':
+      final match = r.remove('match');
+      if (match != null) {
+        b.writeln(match == true ? 'valid' : 'not valid');
+        r.remove('name');
+      }
+      lines(r);
     case 'keyAgreement':
       final message = r.remove('message') as Map?;
       lines({
@@ -461,12 +490,17 @@ String overview() {
     ..writeln()
     ..writeln('Usage: bitanon <tool> [data] [options]')
     ..writeln('       bitanon mcp          Run as an MCP server on stdio')
-    ..writeln('       bitanon help <tool>  Show a tool\'s options')
-    ..writeln()
-    ..writeln('Tools:');
+    ..writeln('       bitanon help <tool>  Show a tool\'s options');
   final width =
       tools.fold<int>(0, (w, t) => t.name.length > w ? t.name.length : w);
+  String? group;
   for (final t in tools) {
+    if (groupOf(t.name) case final g when g != group) {
+      group = g;
+      b
+        ..writeln()
+        ..writeln('${g ?? 'More'}:');
+    }
     b.writeln('  ${t.name.padRight(width)}  ${t.summary}');
   }
   b
@@ -496,7 +530,8 @@ String toolHelp(Tool tool) {
     b
       ..writeln()
       ..writeln('The ${data.name} comes from the argument, --file <path>, or '
-          'standard input.');
+          'standard input'
+          '${tool.dataModes == null ? '' : ' (in ${tool.dataModes!.join(' and ')} mode)'}.');
     if (tool.dataFormat != null) {
       b.writeln('File and standard input bytes are read as is, unless you '
           'set ${tool.param(tool.dataFormat!)!.flag}'

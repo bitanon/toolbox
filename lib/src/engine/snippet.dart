@@ -37,8 +37,9 @@ final class Snippet {
     final imports = <String>{};
     final body = _lines.join('\n');
     final uses = {..._uses};
-    // convertlib's functions (toHex, fromUtf8, ...) and the Codecs enum.
-    if (RegExp(r'\b(?:try)?(?:to|from)[A-Z][A-Za-z0-9]*\(|\bCodecs\.')
+    // convertlib's functions (toHex, fromUtf8, ...) and the Codecs enum. A
+    // method of the same name, as in `key.toPem()`, is not one of them.
+    if (RegExp(r'(?<!\.)\b(?:try)?(?:to|from)[A-Z][A-Za-z0-9]*\(|\bCodecs\.')
         .hasMatch(body)) {
       uses.add('convertlib');
     }

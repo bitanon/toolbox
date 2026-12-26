@@ -1,3 +1,13 @@
+# _next_
+
+- On cipherlib 0.12 and hashlib 4.2.6.
+- The tools are grouped by topic, such as hashes, passwords or signatures, in place of the library they run on: `bitanon help` lists them so, and over MCP each names its group in `_meta` as `bitanon.dev/group`. In `options`, signatures, key agreements and KEMs name their `family`, to group long menus.
+- `sign-keygen`, `sign` and `verify`: ECDSA on P-256, P-521, secp256k1 and the Brainpool curves (as `r` then `s`, or DER), Schnorr signatures as Bitcoin uses them (BIP 340), and the twelve sets of the post-quantum SLH-DSA. `verify` also takes the stateful LMS, HSS, XMSS and XMSS^MT, which only verify. In `options`, `slow` marks the SLH-DSA sets that take seconds to sign with.
+- `key-agreement`: ECDH on the same curves, and Diffie-Hellman in the ffdhe (RFC 7919) and modp (RFC 3526) groups. In `options`, `privateKeys` lists the sizes a private key can have, in place of `privateKey`.
+- `mlkem`: FrodoKEM, with AES or SHAKE. Both have keys of the same size, so `encaps` and `decaps` need the `algorithm` for these.
+- New `rsa-keygen`, `rsa-sign`, `rsa-verify` (PSS and PKCS#1 v1.5), `rsa-encrypt` and `rsa-decrypt` (OAEP), with keys in PEM.
+- New `hpke` (RFC 9180), to encrypt a message to a public key; `vrf` (RFC 9381), a random output with a proof; and `key-pem`, which reads elliptic-curve keys from PEM files, as OpenSSL writes them, and writes them.
+
 # 0.3.0
 
 - On cipherlib 0.11, hashlib 4.2.5 and convertlib 4.4.4. A weekly CI job fails when `pubspec.yaml` holds a newer library back, as it did with cipherlib 0.11.

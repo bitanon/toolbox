@@ -55,7 +55,9 @@ each tool shows how to do what it just did.
 | --- | --- |
 | [convertlib](https://bitanon.dev/convertlib/) | `convert` (51 formats: every Base-N, Base32, Base64 and Base85 variant, percent, quoted-printable, UTF-8/16/32, Latin-1, ASCII), `formats`, `transcode` (Punycode, IDNA, IMAP UTF-7), `unicode` (code points and Normalization Form C), `bech32` (Bech32, Bech32m, Nostr keys), `segwit` (Bitcoin addresses), `multibase`, `bigint`, `pem` (RFC 7468: keys and certificate chains), `crypt` |
 | [hashlib](https://bitanon.dev/hashlib/) | `hash` (SHA-2, SHA-3, SHAKE, Keccak, BLAKE2, BLAKE3, RIPEMD, SM3, Streebog, Whirlpool, SHA-1, MD5, MD4, MD2, CRC, Adler-32, xxHash, rapidhash), `hmac`, `mac` (keyed BLAKE2b, BLAKE2s, BLAKE3, AES-CMAC, Poly1305), `argon2Hash`, `argon2Verify`, `bcryptHash`, `bcryptVerify`, `scrypt`, `pbkdf2`, `hkdf`, `totp`, `hotp`, `random`, `uuid` (v1 to v8) |
-| [cipherlib](https://bitanon.dev/cipherlib/) | `aeadEncrypt`, `aeadDecrypt` (XChaCha20-Poly1305, ChaCha20-Poly1305, AES-GCM, AES-GCM-SIV, AES-CCM, AES-SIV, AES-EAX, AES-OCB, XSalsa20-Poly1305), `blockCipher` (AES in ECB, CBC, CTR, CFB, CFB8, OFB, PCBC, IGE and XTS; Blowfish and Twofish in ECB, CBC and CTR; five paddings), `streamCipher` (ChaCha20, XChaCha20, Salsa20, XSalsa20, XOR), `keyWrap` (AES-KW, AES-KWP), `ff1` (format-preserving encryption), `signKeygen`, `sign` and `verify` (Ed25519, Ed25519ph, ECDSA P-384, ML-DSA-44/65/87), `keyAgreement` (X25519, ECDH P-384), `mlkem` (ML-KEM-512/768/1024 and the hybrids X-Wing and MLKEM1024-P384: a full exchange with an AEAD step and a tamper demo, or keygen, encaps and decaps on their own) |
+| [cipherlib](https://bitanon.dev/cipherlib/), shared keys | `aeadEncrypt`, `aeadDecrypt` (XChaCha20-Poly1305, ChaCha20-Poly1305, AES-GCM, AES-GCM-SIV, AES-CCM, AES-SIV, AES-EAX, AES-OCB, XSalsa20-Poly1305), `blockCipher` (AES in ECB, CBC, CTR, CFB, CFB8, OFB, PCBC, IGE and XTS; Blowfish and Twofish in ECB, CBC and CTR; five paddings), `streamCipher` (ChaCha20, XChaCha20, Salsa20, XSalsa20, XOR), `keyWrap` (AES-KW, AES-KWP), `ff1` (format-preserving encryption) |
+| cipherlib, public keys | `keyAgreement` (X25519; ECDH on P-256, P-384, P-521, secp256k1 and Brainpool; Diffie-Hellman in the ffdhe and modp groups), `mlkem` (ML-KEM-512/768/1024, the hybrids X-Wing and MLKEM1024-P384, and FrodoKEM: a full exchange with an AEAD step and a tamper demo, or keygen, encaps and decaps on their own), `hpke` (RFC 9180), `rsaEncrypt` and `rsaDecrypt` (OAEP), `keyPem` (elliptic-curve keys to and from PEM files) |
+| cipherlib, signatures | `signKeygen`, `sign` and `verify` (Ed25519, Ed25519ph; ECDSA on the curves above; Schnorr for Bitcoin; the post-quantum ML-DSA-44/65/87 and all twelve sets of SLH-DSA), `verify` alone for LMS, HSS, XMSS and XMSS^MT, `rsaKeygen`, `rsaSign` and `rsaVerify` (PSS, PKCS#1 v1.5), `vrf` (ECVRF, RFC 9381) |
 
 The code is laid out the same way: `lib/src/engine/<library>/`, one file
 per topic, each opening with what it teaches.
@@ -107,7 +109,8 @@ bitanon uuid --version 7 --count 3
 bitanon sign-keygen                      # then: sign, verify (exit code 1 if not valid)
 bitanon bech32 --direction decode npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg
 bitanon hash abc --dart                  # the Dart program behind the answer
-bitanon help                             # every tool; bitanon help <tool> for options
+bitanon rsa-keygen > key.pem             # then: rsa-sign, rsa-verify, rsa-encrypt, rsa-decrypt
+bitanon help                             # every tool by topic; bitanon help <tool> for options
 ```
 
 Data comes from the argument, `--file`, or standard input (read byte for
@@ -153,8 +156,8 @@ Layout: `lib/src/engine/` is the engine, one folder per library
 `lib/src/engine/options.dart` lists every choice the operations take, with
 display names, and bitanon.dev builds its menus from it.
 `lib/src/frontend/` holds the `bitanon` command and MCP server:
-`tools.dart` lists the tools once, and the command's flags, its help and
-the MCP schemas all come from it.
+`tools.dart` lists the tools once, grouped by topic, and the command's
+flags, its help and the MCP schemas all come from it.
 
 Releases: bump `version:` in `pubspec.yaml` and
 `lib/src/frontend/version.dart`, rename `# _next_` in the

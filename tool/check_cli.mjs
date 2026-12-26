@@ -4,9 +4,10 @@
 //
 //   node tool/check_cli.mjs build/bitanon
 
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
+import { promisify } from 'node:util';
 import path from 'node:path';
 
 const [cmd, ...pre] = process.argv.slice(2);
@@ -24,6 +25,27 @@ const run = (args, input) => {
 const dir = mkdtempSync(path.join(tmpdir(), 'bitanon-'));
 const bin = path.join(dir, 'abc.bin');
 writeFileSync(bin, Buffer.from([0x61, 0x62, 0x63]));
+
+// Signs and verifies with every scheme, here because the slow SLH-DSA sets
+// are fast enough only in a compiled program. One command per core at a time.
+const exec = promisify(execFile);
+const json = async (...args) => {
+  // `verify` answers no with exit code 1, and the JSON all the same.
+  const { stdout } = await exec(cmd, [...pre, ...args, '--json'], { maxBuffer: 1 << 24 }).catch((e) => e);
+  return JSON.parse(stdout);
+};
+const schemes = JSON.parse(run(['mcp'], JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n').out)
+  .result.tools.find((t) => t.name === 'sign').inputSchema.properties.algorithm.enum;
+const badSchemes = [];
+const queue = [...schemes];
+await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  for (let a; (a = queue.shift()); ) {
+    const { seed } = await json('sign-keygen', '--algorithm', a);
+    const { signature, publicKey } = await json('sign', 'm', '--algorithm', a, '--seed', seed);
+    const check = async (m) => (await json('verify', m, '--algorithm', a, '--public-key', publicKey, '--signature', signature)).match;
+    if ((await check('m')) !== true || (await check('n')) !== false) badSchemes.push(a);
+  }
+}));
 
 const sha256Abc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 const mcpInput = [
@@ -51,6 +73,7 @@ const checks = [
   // NIP-19; Schneier's Blowfish vectors through the 0.1 name "aes"
   ['bech32', () => run(['bech32', '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e']).out.trim(), 'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg'],
   ['aes alias', () => run(['aes', '0000000000000000', '--cipher', 'blowfish', '--mode', 'ecb', '--key', '0000000000000000', '--input-format', 'hex', '--padding', 'none']).out.trim(), '4ef997456198dd78'],
+  ['every signature scheme', () => `${schemes.length > 25} ${badSchemes.join(', ')}`, 'true '],
   ['--dart', () => run(['hash', 'abc', '--dart']).out.includes("import 'package:hashlib/hashlib.dart';"), true],
   ['version', () => /^bitanon \d+\.\d+\.\d+\n$/.test(run(['--version']).out), true],
   ['error exit code', () => run(['convert', 'zz', '--from', 'hex']).code, 1],

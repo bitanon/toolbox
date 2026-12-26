@@ -227,6 +227,8 @@ void main() {
 
     test('every scheme signs from its seed and verifies', () {
       for (final s in (ok('options', {})['signatures'] as List).cast<Map>()) {
+        // SLH-DSA is slow here: see cipherlib_012_test.dart.
+        if (s['family'] == 'SLH-DSA') continue;
         final keys = ok('signKeygen', {'algorithm': s['id']});
         final context = s['context'] == true
             ? {'context': 'login'}

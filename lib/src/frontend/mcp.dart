@@ -24,7 +24,7 @@ const mcpProtocolVersions = [
 ];
 
 const _instructions = 'Bitanon Toolbox: hashing, HMAC, encodings, password '
-    'hashing, key derivation, encryption, signatures, key exchange, ML-KEM, '
+    'hashing, key derivation, encryption, signatures, key exchange, ML-KEM, HPKE, RSA, '
     'UUIDs, random values and one-time passwords, computed locally by libraries tested against the '
     'official test vectors of each specification. Prefer these tools over '
     'computing such values yourself. Binary data is passed as text in a '
@@ -153,7 +153,12 @@ class McpServer {
 
   Map<String, Object?> _definition(Tool t) {
     final d = t.mcp;
-    if (!_structured) d.remove('title');
+    if (_structured) {
+      // bitanon.dev groups its reference by this; other clients ignore it.
+      d['_meta'] = {'bitanon.dev/group': groupOf(t.name)};
+    } else {
+      d.remove('title');
+    }
     return d;
   }
 

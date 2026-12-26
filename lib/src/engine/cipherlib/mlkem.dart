@@ -1,8 +1,8 @@
 // Copyright (c) 2026, Sudipto Chandra
 // All rights reserved. Check LICENSE file for details.
 
-// cipherlib: ML-KEM (FIPS 203), post-quantum key agreement, and its hybrids
-// with an elliptic curve.
+// cipherlib: ML-KEM (FIPS 203), post-quantum key agreement, its hybrids
+// with an elliptic curve, and FrodoKEM.
 //
 // A key encapsulation mechanism lets two parties agree on a secret over an
 // open channel:
@@ -24,11 +24,17 @@
 // A hybrid runs ML-KEM and a curve side by side and mixes both secrets, so
 // it stays safe while either holds: X-Wing is ML-KEM-768 with X25519, and
 // MLKEM1024-P384 is ML-KEM-1024 with ECDH on P-384.
+//
+// FrodoKEM (ISO/IEC 18033-2) is the cautious choice among lattices: its
+// problem has no ring structure that an attack could use, at the price of
+// keys and ciphertexts of 10 to 22 kilobytes. Its secret is 16, 24 or 32
+// bytes, so HKDF makes the key of the AEAD from a shorter one.
 
 import 'dart:typed_data';
 
 import 'package:cipherlib/cipherlib.dart';
 import 'package:convertlib/convertlib.dart';
+import 'package:hashlib/hashlib.dart';
 
 import '../args.dart';
 import '../formats.dart';
@@ -36,8 +42,9 @@ import '../snippet.dart';
 import 'keys.dart';
 
 /// One KEM the Toolbox offers. `level` is the number of an ML-KEM
-/// parameter set, null for a hybrid; `dart` declares it in a program.
-typedef KemScheme = ({KEMBase kem, int? level, String dart});
+/// parameter set, null for the others; `family` groups the KEMs in a menu,
+/// and `dart` declares it in a program.
+typedef KemScheme = ({KEMBase kem, String family, int? level, String dart});
 
 /// Every KEM, by id. Order is display order.
 final Map<String, KemScheme> kemSchemes = {
@@ -48,15 +55,36 @@ final Map<String, KemScheme> kemSchemes = {
   ])
     'ml-kem-$level': (
       kem: kem,
+      family: 'ML-KEM',
       level: level,
       dart: 'final kem = MLKEM.kem$level()'
     ),
-  'x-wing': (kem: const XWing(), level: null, dart: 'const kem = XWing()'),
+  'x-wing': (
+    kem: const XWing(),
+    family: 'Hybrid',
+    level: null,
+    dart: 'const kem = XWing()'
+  ),
   'mlkem1024-p384': (
     kem: const MLKEM1024P384(),
+    family: 'Hybrid',
     level: null,
     dart: 'const kem = MLKEM1024P384()'
   ),
+  for (final (set, kem) in [
+    ('aes640', FrodoKEM.aes640()),
+    ('shake640', FrodoKEM.shake640()),
+    ('aes976', FrodoKEM.aes976()),
+    ('shake976', FrodoKEM.shake976()),
+    ('aes1344', FrodoKEM.aes1344()),
+    ('shake1344', FrodoKEM.shake1344()),
+  ])
+    kem.name.toLowerCase(): (
+      kem: kem,
+      family: 'FrodoKEM',
+      level: null,
+      dart: 'final kem = FrodoKEM.$set()'
+    ),
 };
 
 /// The ways to run `mlkem`.
@@ -96,19 +124,31 @@ KemScheme _scheme(Args a) {
 }
 
 /// Bytes at [key], whose length names the KEM: returns them with the one
-/// they fit.
+/// they fit. The AES and SHAKE sets of FrodoKEM have the same sizes, and
+/// `algorithm` tells those apart.
 (Uint8List, KemScheme) _sized(
     Args a, String key, String what, int Function(KEMBase kem) size) {
   if (!a.has(key)) throw ToolError('Enter the $what.');
   final bytes = a.bytes(key, '${key}Format', fallback: 'hex');
-  for (final s in kemSchemes.values) {
-    if (size(s.kem) == bytes.length) return (bytes, s);
+  final fits = {
+    for (final MapEntry(key: id, value: s) in kemSchemes.entries)
+      if (size(s.kem) == bytes.length) id: s
+  };
+  if (fits.isEmpty) {
+    final names = <int, List<String>>{};
+    for (final s in kemSchemes.values) {
+      (names[size(s.kem)] ??= []).add(s.kem.name);
+    }
+    throw ToolError('The $what is ${bytes.length} bytes. It must be '
+        '${orList([
+          for (final e in names.entries) '${e.key} (${e.value.join(', ')})'
+        ])}.');
   }
-  final sizes = [
-    for (final s in kemSchemes.values) '${size(s.kem)} (${s.kem.name})'
-  ];
-  throw ToolError('The $what is ${bytes.length} bytes. It must be '
-      '${orList(sizes)}.');
+  if (fits.values.first.family != 'FrodoKEM') return (bytes, fits.values.first);
+  final named = fits[a.choice('algorithm', '')] ??
+      (throw ToolError('A $what of ${bytes.length} bytes fits two KEMs. Set '
+          'the algorithm to ${orList([...fits.keys])}.'));
+  return (bytes, named);
 }
 
 /// What every answer says about the KEM: its name, the ML-KEM level when it
@@ -205,6 +245,11 @@ Map<String, Object?> _decaps(Args a, String out) {
   };
 }
 
+/// The key of an AEAD from a shared [secret]: the secret itself when it is 32
+/// bytes, or what HKDF makes of a shorter one.
+Uint8List _aeadKey(HashDigest secret) =>
+    secret.length == 32 ? secret.bytes : hkdf(secret.bytes).bytes;
+
 /// `exchange`: the three steps, then the secret at work. With `message`,
 /// Bob seals it under the secret with XChaCha20-Poly1305 and Alice opens
 /// it. With `tamper`, one bit of the ciphertext flips on the way, and
@@ -243,19 +288,28 @@ Map<String, Object?> _exchange(Args a, String out) {
 
   Map<String, Object?>? sealed;
   if (message != null && message.isNotEmpty) {
-    sealed = sealWith(bob.sharedSecret.bytes, shared.bytes, message);
+    sealed = sealWith(_aeadKey(bob.sharedSecret), _aeadKey(shared), message);
     s.gap();
-    s.note('4. The secret keys an AEAD: Bob seals, Alice opens');
-    s.add('final sealed = XChaCha20Poly1305(bob.sharedSecret.bytes)'
+    var bobKey = 'bob.sharedSecret.bytes', aliceKey = 'secret.bytes';
+    if (kem.sharedSecretSize == 32) {
+      s.note('4. The secret keys an AEAD: Bob seals, Alice opens');
+    } else {
+      s.use('hashlib');
+      s.note('4. HKDF makes a 32-byte key for an AEAD: Bob seals, Alice opens');
+      s.add('final bobKey = hkdf($bobKey).bytes;');
+      s.add('final aliceKey = hkdf($aliceKey).bytes;');
+      (bobKey, aliceKey) = ('bobKey', 'aliceKey');
+    }
+    s.add('final sealed = XChaCha20Poly1305($bobKey)'
         '.seal(toUtf8(${lit(message)}));');
     if (tamper) {
       s.add('try {');
-      s.add('  print(fromUtf8(XChaCha20Poly1305(secret.bytes).open(sealed)));');
+      s.add('  print(fromUtf8(XChaCha20Poly1305($aliceKey).open(sealed)));');
       s.add('} on AuthenticationException {');
       s.add("  print('refused: the secrets differ');");
       s.add('}');
     } else {
-      s.add('print(fromUtf8(XChaCha20Poly1305(secret.bytes).open(sealed)));');
+      s.add('print(fromUtf8(XChaCha20Poly1305($aliceKey).open(sealed)));');
     }
   }
 

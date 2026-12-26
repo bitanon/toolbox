@@ -73,6 +73,10 @@ class Tool {
   /// standard input.
   final String? data;
 
+  /// The `mode`s that take [data], for a tool that also has modes without:
+  /// only in these is it read from standard input.
+  final List<String>? dataModes;
+
   /// The format parameter of [data]. Raw bytes from a file or standard input
   /// are passed as hex through it, unless the user picked a format.
   final String? dataFormat;
@@ -101,6 +105,7 @@ class Tool {
     required this.description,
     required this.params,
     this.data,
+    this.dataModes,
     this.dataFormat,
     this.textDirection,
     this.defaults = const {},
@@ -110,6 +115,12 @@ class Tool {
 
   /// The library's page, to learn more.
   String get learnMore => 'https://bitanon.dev/$library/';
+
+  /// Whether standard input is the [data], given the other [values].
+  bool readsStdin(Map<String, Object?> values) =>
+      data != null &&
+      (dataModes?.contains(values['mode'] ?? param('mode')?.defaultValue) ??
+          param(data!)!.required);
 
   /// Whether raw bytes from a file or standard input go in as they are,
   /// given the other [values]. Otherwise they are read as text.
