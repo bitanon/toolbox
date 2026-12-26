@@ -1,4 +1,4 @@
-# _next_
+# 0.4.0
 
 - On cipherlib 0.12 and hashlib 4.2.6.
 - The tools are grouped by topic, such as hashes, passwords or signatures, in place of the library they run on: `bitanon help` lists them so, and over MCP each names its group in `_meta` as `bitanon.dev/group`. In `options`, signatures, key agreements and KEMs name their `family`, to group long menus.
